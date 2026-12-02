@@ -2,18 +2,11 @@
 {{HEAD}}
 <body>
 {{HEADER}}
-<main id="main" class="section">
-  <div class="wrap">
-    <div class="live-studio">
-      <img class="live-studio__mark" src="/assets/img/no-id-circle-final.webp" width="768" height="768" alt="">
-      <div>
-        <p class="eyebrow">The NO ID Show</p>
-        <h1 class="h-display h-section">Live from <em>North Idaho.</em></h1>
-        <p class="lede">Listen in as Paul Banducci and Scott Moskowitz record NO ID.</p>
-        <div class="live-studio__session">
-          <div>
-            <p class="live-status" data-live-status role="status">Checking broadcast status…</p>
-            <div class="cstrEmbed" data-type="newStreamPlayer"
+<main id="main" class="wrap live-page">
+<div class="intro"><div><h1><img class="intro__logo" src="/assets/img/no-id-circle-final.webp" width="100" height="100" alt="NO ID"> <em>Live</em></h1></div></div>
+<div class="broadcast">
+<section class="panel audio-panel" aria-labelledby="listen"><div class="panel-head"><h2 id="listen">Listen live</h2></div>
+<div class="live-player"><div class="cstrEmbed" data-type="newStreamPlayer"
               data-publicToken="acc0a215-d612-4095-8f12-152238459a60"
               data-channelId="a34c04ef-ad3b-4d0f-9de7-10ec986dc153"
               data-theme="dark" data-color="e81e4d" data-rendered="false">
@@ -21,29 +14,66 @@
               <a href="https://www.caster.fm">Stream Hosting</a>
               <a href="https://www.caster.fm">Radio Server Hosting</a>
             </div>
-            <audio data-live-audio controls preload="none" aria-label="NO ID live audio" hidden></audio>
+<audio data-live-audio controls preload="none" aria-label="NO ID live audio" hidden></audio>
             <p data-live-help hidden></p>
-            <p><a class="btn btn--red" href="/#latest">Listen to the latest episode</a></p>
-            <noscript><p>Enable JavaScript to check the broadcast and load the live player.</p></noscript>
-          </div>
-          <section class="live-chat" aria-labelledby="live-chat-title">
-            <h2 id="live-chat-title">Live Chat</h2>
-            <span style="display: none;" class="minnit-chat-sembed"
-              data-chatname="https://organizations.minnit.chat/623616135369385/c/Main?embed"
-              data-style="width:100%; height:500px; max-height:90vh; border:0; display:block;"
-              data-version="1.56">NO ID Live Chat</span>
-            <p class="live-chat__links">
-              <a href="https://organizations.minnit.chat/623616135369385/c/Main" target="_blank" rel="noopener noreferrer">Open chat in a new tab</a>
-              <a href="https://minnit.chat" target="_blank" rel="noopener noreferrer">Powered by Minnit Chat</a>
-            </p>
-          </section>
-        </div>
-      </div>
-    </div>
+</div>
+<div class="panel-foot episode-link"><span>Between broadcasts</span><a href="/#latest">Listen to the latest episode</a></div></section>
+<section class="panel" aria-labelledby="chat"><div class="panel-head"><h2 id="chat">Live chat</h2></div>
+<div class="chat"><span style="display: none;" class="minnit-chat-sembed"
+              data-chatname="https://organizations.minnit.chat/623616135369385/c/Main?embed&amp;theme=dark"
+              data-style="width:100%; height:450px; border:0; display:block;"
+              data-version="1.56">NO ID Live Chat</span></div>
+<div class="panel-foot"><a href="https://organizations.minnit.chat/623616135369385/c/Main" target="_blank" rel="noopener noreferrer">Open chat in a new tab</a></div></section>
+</div>
+
+<section class="broadcast-info" aria-labelledby="broadcast-info-title">
+  <p class="broadcast-info__hosts">Paul Banducci &amp; Scott Moskowitz</p>
+  <h2 id="broadcast-info-title">The NO ID Show, live from North Idaho</h2>
+  <div class="broadcast-info__actions">
+    <a href="https://noidshow.com/live/" data-share-stream aria-haspopup="dialog">Share the stream</a>
+    <a href="https://x.com/thenoidshow" target="_blank" rel="noopener noreferrer">Follow @TheNOIDShow on X</a>
   </div>
+</section>
+
+<section class="support" aria-labelledby="support-title">
+  <div class="support__copy">
+    <p class="support__eyebrow">VALUE-4-VALUE</p>
+    <h2 id="support-title">Keep NO ID on the air.</h2>
+    <p>If you get value from the show, send some value back.</p>
+  </div>
+  <div class="support__methods">
+    <div class="support__buttons">
+      <a href="https://www.paypal.com/ncp/payment/4AZ9NCBJ9QMV2" target="_blank" rel="noopener noreferrer"><strong>PayPal</strong><small>One-time gift</small></a>
+      <a href="https://venmo.com/noidshow?txn=pay" target="_blank" rel="noopener noreferrer"><strong>Venmo</strong><small>@noidshow</small></a>
+      <a href="https://patreon.com/NOIDSHOW" target="_blank" rel="noopener noreferrer"><strong>Patreon</strong><small>Monthly support</small></a>
+      <details class="support__bitcoin">
+        <summary><strong>Bitcoin</strong><small>Show QR code</small></summary>
+        <div class="support__wallet">
+          <img src="/assets/img/bitcoin-qr.png" width="522" height="615" loading="lazy" alt="Bitcoin donation QR code for NO ID">
+          <div><p>Scan the QR code or copy the address.</p><code>bc1qjepexp6ht0xm2rup9t9hy6lcwnrsq4qaw0qaqy</code></div>
+        </div>
+      </details>
+    </div>
+    <p class="support__note">Payment links open in a new tab so you can keep listening.</p>
+  </div>
+</section>
+<dialog class="share-dialog" aria-labelledby="share-title">
+  <div class="share-dialog__header">
+    <h2 id="share-title">Share the stream</h2>
+    <form method="dialog"><button type="submit" aria-label="Close share options" autofocus>×</button></form>
+  </div>
+  <div class="share-dialog__options">
+    <a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fnoidshow.com%2Flive%2F" target="_blank" rel="noopener noreferrer">Share on X</a>
+    <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fnoidshow.com%2Flive%2F" target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+    <button type="button" data-copy-stream>Copy link</button>
+  </div>
+  <p data-share-status role="status"></p>
+</dialog>
+
 </main>
 {{FOOTER}}
 <script defer src="https://cdn.cloud.caster.fm/widgets/embed.js"></script>
 <script defer src="https://minnit.chat/js/embed.js?c=1793238146"></script>
+<script defer src="/assets/js/live-share.js"></script>
 </body>
 </html>

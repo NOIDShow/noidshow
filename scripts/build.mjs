@@ -79,6 +79,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="preload" href="/assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://img.rss.com">
 <link rel="stylesheet" href="/assets/css/site.css?v=${ver}">
+${path === "/live/" ? `<link rel="stylesheet" href="/assets/css/live-page.css?v=${ver}">` : ""}
 <script>document.documentElement.classList.replace('no-js','js')</script>
 <script type="module" src="/assets/js/site.js?v=${ver}"></script>
 <script type="module" src="/assets/js/live.js?v=${ver}"></script>
