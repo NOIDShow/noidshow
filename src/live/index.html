@@ -1,5 +1,17 @@
 <!--page title="Listen Live | NO ID" path="/live/" nav="live" description="Listen to NO ID live from North Idaho as Paul Banducci and Scott Moskowitz record the show."-->
 {{HEAD}}
+<style>
+/* Scope branding to the Caster.fm player; preserve its controls and status. */
+.live-player .cstrEmbed { font-family: inherit; color: #eee6d2; }
+.live-player .cstrEmbed img.track-disc {
+  content: url("/assets/img/no-id-circle-final.webp") !important;
+  object-fit: contain !important;
+  border-radius: 50%;
+  animation: none !important;
+}
+.live-player .cstrEmbed button { font-family: inherit; }
+</style>
+
 <body>
 {{HEADER}}
 <main id="main" class="wrap live-page">
@@ -11,7 +23,7 @@
 <div class="live-player"><div class="cstrEmbed" data-type="newStreamPlayer"
               data-publicToken="acc0a215-d612-4095-8f12-152238459a60"
               data-channelId="a34c04ef-ad3b-4d0f-9de7-10ec986dc153"
-              data-theme="dark" data-color="e81e4d" data-rendered="false">
+              data-theme="dark" data-color="c8102e" data-rendered="false">
               <a href="https://www.caster.fm">Shoutcast Hosting</a>
               <a href="https://www.caster.fm">Stream Hosting</a>
               <a href="https://www.caster.fm">Radio Server Hosting</a>
