@@ -28,14 +28,29 @@
 <div class="panel-foot"><a href="https://organizations.minnit.chat/623616135369385/c/Main" target="_blank" rel="noopener noreferrer">Open chat in a new tab</a></div></section>
 </div>
 
-<section class="broadcast-info" aria-labelledby="broadcast-info-title">
-  <p class="broadcast-info__hosts">Paul Banducci &amp; Scott Moskowitz</p>
-  <h2 id="broadcast-info-title">The NO ID Show, live from North Idaho</h2>
-  <div class="broadcast-info__actions">
-    <a href="https://noidshow.com/live/" data-share-stream aria-haspopup="dialog">Share the stream</a>
-    <a href="https://x.com/thenoidshow" target="_blank" rel="noopener noreferrer">Follow @TheNOIDShow on X</a>
+<section class="broadcast-info broadcast-info--portraits" aria-labelledby="broadcast-info-title">
+  <div class="broadcast-info__copy">
+    <h2 id="broadcast-info-title">The NO ID Show, live from <span style="color:var(--red)">North Idaho</span></h2>
+    <div class="broadcast-info__actions">
+      <a href="https://noidshow.com/live/" data-share-stream aria-haspopup="dialog">Share the stream</a>
+      <a href="https://x.com/thenoidshow" target="_blank" rel="noopener noreferrer">Follow @TheNOIDShow on X</a>
+    </div>
+  </div>
+  <div class="live-hosts">
+    <figure><img src="/assets/img/paul-portrait.webp" width="320" height="320" alt="Paul Banducci" loading="lazy"><figcaption><strong>Paul Banducci</strong><small>The North Idaho Native</small></figcaption></figure>
+    <figure><img src="/assets/img/scott-portrait.webp" width="246" height="320" alt="Scott Moskowitz" loading="lazy"><figcaption><strong>Scott Moskowitz</strong><small>The Transplant from...well, y'know</small></figcaption></figure>
   </div>
 </section>
+<style>
+.broadcast-info--portraits { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:center; gap:clamp(20px,4vw,48px); padding-bottom:24px; }
+.live-hosts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px,2vw,24px); }
+.live-hosts figure { margin:0; min-width:0; }
+.live-hosts img { display:block; width:100%; height:auto; aspect-ratio: 4 / 3; object-fit:cover; object-position:center 30%; border:1px solid var(--line); border-radius:8px; }
+.live-hosts figcaption { margin-top:9px; line-height:1.35; }
+.live-hosts strong { display:block; font-size:15px; }
+.live-hosts small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+@media(max-width:720px) { .broadcast-info--portraits { grid-template-columns:minmax(0,1fr); } }
+</style>
 
 <section class="support" aria-labelledby="support-title">
   <div class="support__copy">
