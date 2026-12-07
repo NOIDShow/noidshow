@@ -349,7 +349,7 @@ button.platform { cursor: pointer; }
 .tier h4 { margin: 14px 0 4px; font-size: 17px; font-stretch: 92%; }
 .tier p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
 @media (max-width: 1060px) { .tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tier:last-child { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* producers */
 
