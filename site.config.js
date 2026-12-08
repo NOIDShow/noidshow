@@ -42,6 +42,7 @@ export default {
     { name: 'Shiny Schmeckle', amount: '9.99', note: 'A proper knob-polishing.' },
     { name: 'A Row of Ducks', amount: '22.22', note: 'Quack quack quack, Mr. Ducksworth.' },
     { name: 'No Agenda', amount: '33.33', note: 'Paying homage to the mothership.' },
+    { name: 'A Fistfull of Shekels', amount: '36.36', note: 'Shabbat Shalom, Motherf**kers!' },
     { name: 'The Sixty-Nine', amount: '69', note: "We'll explain when you're older." },
     { name: 'A Row of Schmeckles', amount: '111.11', note: "Line 'em up, smallest to biggest." },
     { name: 'Turbo No Agenda', amount: '333.33', note: 'Standby. 33, 33, 33. Rubbleizer Out.' },

@@ -340,16 +340,20 @@ button.platform { cursor: pointer; }
 .tiers-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin: clamp(56px, 7vw, 96px) 0 22px; }
 .tiers-head h3 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 3vw, 40px); margin: 0; line-height: 1; }
 .tiers-head p { margin: 0; color: var(--muted); max-width: 44ch; }
-.tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tiers { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.tier { flex: 0 0 calc(25% - 9px); min-width: 0; }
 .tier { position: relative; padding: 22px 18px 20px; border-radius: var(--radius); background: linear-gradient(160deg, var(--ink-3), var(--ink-2)); border: 1px solid var(--line); overflow: hidden; }
 .tier::after { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--gold); opacity: .7; }
-.tier:nth-child(4)::after { background: var(--red); }
+.tier:nth-child(5)::after { background: var(--red); }
 .tier .amt { font-family: var(--display); font-size: clamp(26px, 2.4vw, 34px); line-height: 1; color: var(--gold-2); }
 .tier .amt sup { font-size: .5em; vertical-align: .8em; margin-right: 2px; }
 .tier h4 { margin: 14px 0 4px; font-size: 17px; font-stretch: 92%; }
 .tier p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
-@media (max-width: 1060px) { .tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .tier { flex-basis: calc(100% / 3 - 8px); } }
+@media (max-width: 600px) {
+  .tier { flex-basis: calc(50% - 6px); padding-inline: 12px; }
+  .tier .amt { font-size: clamp(23px, 6.5vw, 28px); }
+}
 
 /* producers */
 
