@@ -1,6 +1,7 @@
 // Build: fetch the podcast feed, render the templates in /src into /dist.
 // Usage: node scripts/build.mjs        (no dependencies; Node 18+)
 import { readFile, writeFile, mkdir, cp, rm, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +36,8 @@ async function loadFeed() {
 
 const { episodes } = await loadFeed();
 const latest = episodes[0];
+const siteCss = await readFile(join(SRC, 'assets/css/site.css'));
+const siteCssPath = `assets/css/site-${createHash('sha256').update(siteCss).digest('hex').slice(0, 12)}.css`;
 const ver = Date.now().toString(36); // cache-buster for css/js
 
 // ---------- partials ----------
@@ -78,7 +81,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="preload" href="/assets/fonts/ultra-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://img.rss.com">
-<link rel="stylesheet" href="/assets/css/site.css?v=${ver}">
+<link rel="stylesheet" href="/${siteCssPath}">
 ${path === "/live/" ? `<link rel="stylesheet" href="/assets/css/live-page.css?v=${ver}">` : ""}
 <script>document.documentElement.classList.replace('no-js','js')</script>
 <script type="module" src="/assets/js/site.js?v=${ver}"></script>
@@ -251,4 +254,5 @@ for (const file of await walk(SRC)) {
     await cp(file, dest);
   }
 }
+await writeFile(join(OUT, siteCssPath), siteCss);
 console.log(`✓ built ${OUT}`);
