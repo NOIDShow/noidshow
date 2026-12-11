@@ -102,6 +102,7 @@ function header(nav) {
     </a>
     <nav class="nav" id="nav" aria-label="Main">
       <a href="/episodes/"${cur('episodes')}>Episodes</a>
+      <a href="/headlines/">Narrative Machine</a>
       <a class="onair" href="/live/" data-live-nav${cur('live')}>Live<i hidden aria-hidden="true"></i></a>
       <a href="${p}#listen">Listen</a>
       <a href="${p}#about">About</a>
