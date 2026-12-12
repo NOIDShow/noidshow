@@ -28,6 +28,8 @@ export function fmtDuration(sec = 0) {
   return h ? `${h} hr ${m} min` : `${m} min`;
 }
 
+const episodeHref = (ep) => Number.isSafeInteger(ep.number) && ep.number > 0 ? `/episodes/${ep.number}/` : `/episodes/#ep-${encodeURIComponent(ep.id)}`;
+
 const epLabel = (ep) => (ep.number != null ? `Ep. ${ep.number}` : 'Episode');
 
 // Data attributes the player reads when a play button is clicked.
@@ -38,12 +40,12 @@ const PLAY_ICON = '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><p
 
 export function episodeCard(ep, { eager = false } = {}) {
   return `<article class="ep-card" id="ep-${ep.number ?? esc(ep.id)}">
-  <a class="ep-card__art" href="/episodes/#ep-${ep.number ?? esc(ep.id)}" tabindex="-1" aria-hidden="true">
+  <a class="ep-card__art" href="${episodeHref(ep)}" tabindex="-1" aria-hidden="true">
     <img src="${esc(artUrl(ep.image, 300))}" srcset="${esc(artUrl(ep.image, 300))} 300w, ${esc(artUrl(ep.image, 600))} 600w" sizes="(max-width: 640px) 90vw, 300px" width="300" height="300" alt="" ${eager ? '' : 'loading="lazy"'} decoding="async">
   </a>
   <div class="ep-card__body">
     <p class="meta"><span>${esc(epLabel(ep))}</span><span>${esc(fmtDate(ep.date))}</span><span>${esc(fmtDuration(ep.duration))}</span></p>
-    <h3 class="ep-card__title"><a href="/episodes/#ep-${ep.number ?? esc(ep.id)}">${esc(ep.name)}</a></h3>
+    <h3 class="ep-card__title"><a href="${episodeHref(ep)}">${esc(ep.name)}</a></h3>
     <p class="ep-card__sum">${esc(ep.summary)}</p>
     <button class="btn-play" type="button" ${playAttrs(ep)} aria-label="Play ${esc(epLabel(ep))}: ${esc(ep.name)}">${PLAY_ICON}<span>Play</span></button>
   </div>
@@ -72,7 +74,7 @@ export function latestEpisode(ep) {
     <p class="latest__sum">${esc(ep.summary)}</p>
     <div class="latest__actions">
       <button class="btn btn--red btn-play" type="button" ${playAttrs(ep)}>${PLAY_ICON}<span>Play episode</span></button>
-      <a class="btn btn--ghost" href="/episodes/#ep-${ep.number ?? esc(ep.id)}">Show notes</a>
+      <a class="btn btn--ghost" href="${episodeHref(ep)}">Show notes</a>
       <a class="link-quiet" href="${esc(ep.audio)}" download>Download MP3</a>
     </div>
     ${ep.producers?.length ? `<p class="latest__producers"><span>Executive producers</span> ${ep.producers.map(esc).join(' · ')}</p>` : ''}
@@ -87,13 +89,13 @@ export function episodeRow(ep) {
   <img class="ep-row__art" src="${esc(artUrl(ep.image, 300))}" width="150" height="150" alt="" loading="lazy" decoding="async">
   <div class="ep-row__body">
     <p class="meta"><span>${esc(epLabel(ep))}</span><span>${esc(fmtDate(ep.date))}</span><span>${esc(fmtDuration(ep.duration))}</span></p>
-    <h2 class="ep-row__title">${esc(ep.name)}</h2>
+    <h2 class="ep-row__title"><a href="${episodeHref(ep)}">${esc(ep.name)}</a></h2>
     <p class="ep-row__sum">${esc(ep.summary)}</p>
     <div class="ep-row__actions">
       <button class="btn btn--red btn--sm btn-play" type="button" ${playAttrs(ep)}>${PLAY_ICON}<span>Play</span></button>
       <a class="link-quiet" href="${esc(ep.audio)}" download>MP3</a>
       ${ep.transcript ? `<a class="link-quiet" href="${esc(ep.transcript)}" target="_blank" rel="noopener">Transcript</a>` : ''}
-      <button class="link-quiet share" type="button" data-share="#ep-${n}" data-share-title="NO ID ${esc(epLabel(ep))}: ${esc(ep.name)}">Share</button>
+      <button class="link-quiet share" type="button" data-share="${episodeHref(ep)}" data-share-title="NO ID ${esc(epLabel(ep))}: ${esc(ep.name)}">Share</button>
     </div>
     <details class="notes"><summary>Show notes${ep.timestamps.length ? ` &amp; ${ep.timestamps.length} timestamps` : ''}</summary>
       ${timestampsList(ep)}
