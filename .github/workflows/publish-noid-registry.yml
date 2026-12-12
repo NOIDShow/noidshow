@@ -23,4 +23,4 @@ jobs:
           ./mcp-publisher publish mcp-worker/server.json
       - name: Verify registry listing
         run: |
-          curl -fsS 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.noidshow%2Fnoid' | jq -e '.servers[] | select(.server.name == "io.github.noidshow/noid" and .server.version == "1.0.0")'
+          curl -fsS 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.NOIDShow%2Fnoid' | jq -e '.servers[] | select(.server.name == "io.github.NOIDShow/noid" and .server.version == "1.0.0")'
