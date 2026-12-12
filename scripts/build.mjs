@@ -255,5 +255,28 @@ for (const file of await walk(SRC)) {
     await cp(file, dest);
   }
 }
+
+ // Generate permanent episode landing pages and sitemap entries from the RSS feed.
+const episodePaths = new Set();
+const entries = [];
+for (const ep of episodes) {
+  const key = Number.isSafeInteger(ep.number) && ep.number > 0 ? String(ep.number) : 'id-' + createHash('sha256').update(ep.id || ep.audio).digest('hex').slice(0,20);
+  const path = '/episodes/' + key + '/';
+  if (episodePaths.has(path)) throw new Error('Duplicate episode URL: ' + path);
+  episodePaths.add(path);
+  const title = 'NO ID Episode ' + (ep.number ?? '') + ' — ' + ep.name;
+  const description = (ep.summary || site.description).slice(0, 320);
+  const schema = {'@context':'https://schema.org','@type':'PodcastEpisode',name:ep.name,description:ep.summary,url:site.url+path,datePublished:ep.date,episodeNumber:ep.number ?? undefined,image:ep.image,partOfSeries:{'@type':'PodcastSeries',name:site.name,url:site.url,webFeed:site.feed},associatedMedia:{'@type':'MediaObject',contentUrl:ep.audio}};
+  const json = JSON.stringify(schema).replace(/</g, '\\u003c');
+  const html = head({title,description,path}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(title) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
+  const dir = join(OUT,'episodes',key);
+  await mkdir(dir,{recursive:true});
+  await writeFile(join(dir,'index.html'),html);
+  entries.push('<url><loc>'+esc(site.url+path)+'</loc></url>');
+}
+const sitemapPath = join(OUT,'sitemap.xml');
+const sitemap = await readFile(sitemapPath,'utf8');
+await writeFile(sitemapPath,sitemap.replace('</urlset>',entries.join('\n')+'\n</urlset>'));
+
 await writeFile(join(OUT, siteCssPath), siteCss);
 console.log(`✓ built ${OUT}`);
