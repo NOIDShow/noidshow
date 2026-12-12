@@ -22,8 +22,44 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - run: npm audit --json
+        continue-on-error: true
       - run: npx wrangler deploy --dry-run
       - run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Test public MCP endpoint
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+          import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          const base='https://mcp.noidshow.com';
+          const health=await fetch(base);
+          assert.equal(health.status,200);
+          assert.equal((await health.json()).name,'NO ID MCP');
+          const client=new Client({name:'noid-smoke-test',version:'1.0.0'});
+          await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
+          const tools=await client.listTools();
+          for(const name of ['latest_episodes','search_episodes','get_episode','show_info']) assert(tools.tools.some(t=>t.name===name));
+          async function call(name,args={}) {
+            const r=await client.callTool({name,arguments:args});
+            assert(!r.isError,JSON.stringify(r));
+            return JSON.parse(r.content[0].text);
+          }
+          const latest=await call('latest_episodes',{limit:3});
+          assert(latest.length>0);
+          const e=latest[0];
+          assert(e.title && e.id && e.audio && e.notes);
+          const found=await call('search_episodes',{query:e.title});
+          assert(found.some(x=>x.id===e.id));
+          assert.equal((await call('get_episode',{id:e.id})).title,e.title);
+          assert.equal((await call('show_info')).name,'NO ID');
+          const audio=await fetch(e.audio,{headers:{Range:'bytes=0-0'}});
+          assert(audio.ok);
+          await audio.body?.cancel();
+          await client.close();
+          console.log('PASS: health, MCP handshake, four tools, RSS and audio');
+          JS
