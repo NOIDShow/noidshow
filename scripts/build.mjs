@@ -128,11 +128,11 @@ function footer(nav) {
     <div class="footer-top">
       <p class="footer-mark" aria-label="NO ID">N<i></i><span>ID</span></p>
       <div class="footer-cols">
-        <div><h4>Show</h4><ul>
+        <div><h2>Show</h2><ul>
           <li><a href="/episodes/">Episodes</a></li><li><a href="/media-deconstruction/">Media deconstruction</a></li><li><a href="/live/">Live</a></li><li><a href="${p}#about">About</a></li><li><a href="${p}#support">Donate</a></li><li><a href="${p}#newsletter">Newsletter</a></li>
         </ul></div>
-        <div><h4>Listen</h4><ul>${listen.map((l) => `<li><a href="${esc(l.url)}" ${ext}>${esc(l.label)}</a></li>`).join('')}</ul></div>
-        <div><h4>Contact</h4><ul>
+        <div><h2>Listen</h2><ul>${listen.map((l) => `<li><a href="${esc(l.url)}" ${ext}>${esc(l.label)}</a></li>`).join('')}</ul></div>
+        <div><h2>Contact</h2><ul>
           <li><a href="mailto:${site.email}">Email us</a></li><li><a href="${site.voicemail}" ${ext}>Voicemail</a></li>
         </ul></div>
       </div>
