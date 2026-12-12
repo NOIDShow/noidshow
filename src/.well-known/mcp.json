@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.noidshow/noid",
+  "title": "NO ID Podcast",
+  "description": "Search NO ID podcast episodes, show notes, audio links and independent media deconstruction.",
+  "repository": {
+    "url": "https://github.com/NOIDShow/noidshow",
+    "source": "github",
+    "subfolder": "mcp-worker"
+  },
+  "version": "1.0.0",
+  "websiteUrl": "https://noidshow.com",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.noidshow.com/mcp"
+    }
+  ]
+}
