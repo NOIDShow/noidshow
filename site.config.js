@@ -7,7 +7,7 @@ export default {
   name: 'NO ID',
   tagline: "Idaho's mainstream media, deconstructed.",
   description:
-    "NO ID is Idaho's independent, listener-supported podcast. Paul Banducci & Scott Moskowitz deconstruct the mainstream media narratives shaping North Idaho and the Inland Northwest. New episodes every Thursday.",
+    "NO ID is an independent, value-for-value media deconstruction podcast. Paul Banducci & Scott Moskowitz dissect mainstream media narratives, from local newsrooms to national networks.",
   hosts: 'Paul Banducci & Scott Moskowitz',
   email: 'noidpod@gmail.com',
   voicemail: 'https://speakpipe.com/noidshow',
