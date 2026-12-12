@@ -78,6 +78,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="icon" href="/assets/img/no-id-favicon-final.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/no-id-touch-final.png">
 <link rel="alternate" type="application/rss+xml" title="NO ID podcast feed" href="${site.feed}">
+<link rel="alternate" type="application/json" title="NO ID MCP server manifest" href="/.well-known/mcp.json">
 <link rel="preload" href="/assets/fonts/ultra-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://img.rss.com">
