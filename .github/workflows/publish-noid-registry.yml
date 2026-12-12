@@ -1,0 +1,26 @@
+name: Publish NO ID MCP Registry
+on:
+  push:
+    branches: [noid-mcp]
+    paths:
+      - mcp-worker/server.json
+      - .github/workflows/publish-noid-registry.yml
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install official publisher
+        run: |
+          curl --fail --silent --show-error --location https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz | tar xz mcp-publisher
+      - name: Authenticate and publish
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher validate mcp-worker/server.json
+          ./mcp-publisher publish mcp-worker/server.json
+      - name: Verify registry listing
+        run: |
+          curl -fsS 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.noidshow%2Fnoid' | jq -e '.servers[] | select(.server.name == "io.github.noidshow/noid" and .server.version == "1.0.0")'
