@@ -23,7 +23,6 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm audit --json
-        continue-on-error: true
       - run: npx wrangler deploy --dry-run
       - run: npx wrangler deploy
         env:
@@ -43,7 +42,7 @@ jobs:
           const client=new Client({name:'noid-smoke-test',version:'1.0.0'});
           await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
           const tools=await client.listTools();
-          for(const name of ['latest_episodes','search_episodes','get_episode','show_info']) assert(tools.tools.some(t=>t.name===name));
+          for(const name of ['latest_episodes','search_episodes','get_episode','show_info','get_transcript','search_transcripts']) assert(tools.tools.some(t=>t.name===name));
           async function call(name,args={}) {
             const r=await client.callTool({name,arguments:args});
             assert(!r.isError,JSON.stringify(r));
@@ -60,6 +59,33 @@ jobs:
           const audio=await fetch(e.audio,{headers:{Range:'bytes=0-0'}});
           assert(audio.ok);
           await audio.body?.cancel();
+          const {XMLParser}=await import('fast-xml-parser');
+          const feed=await fetch('https://media.rss.com/noid/feed.xml');
+          assert(feed.ok);
+          const items=new XMLParser({ignoreAttributes:false,parseTagValue:false}).parse(await feed.text()).rss.channel.item;
+          const all=Array.isArray(items)?items:[items];
+          const str=x=>typeof x==='object'?String(x?.['#text']??''):String(x??'');
+          let tagged=0,readable=0; const missing=[];let sample;
+          for(const item of all){
+            const id=str(item.guid)||str(item.link);
+            if(item['podcast:transcript'])tagged++;
+            const t=await call('get_transcript',{id,limit:1});
+            if(t.segments?.length){readable++;if(!sample)sample={id,t};}
+            else missing.push(str(item.title));
+          }
+          console.log('TRANSCRIPT COVERAGE '+JSON.stringify({total:all.length,tagged,readable,missing}));
+          const absent=await call('get_transcript',{id:'nonexistent-episode'});
+          assert.equal(absent.error,'Episode not found');
+          const search=await call('search_transcripts',{query:'the',limit:5});
+          assert(Array.isArray(search.results)&&Array.isArray(search.unavailable));
+          if(sample){
+            const q=sample.t.segments[0].text.match(/[a-zA-Z]{3,}/)?.[0];
+            assert(q);
+            const offset=Math.floor(all.findIndex(i=>(str(i.guid)||str(i.link))===sample.id)/8)*8;
+            const hit=await call('search_transcripts',{query:q,offset,limit:30});
+            assert(hit.totalMatchesInBatch>0);
+            console.log('PASS: actual transcript retrieval and search');
+          }else console.log('NO PUBLISHED TRANSCRIPTS: positive-content test unavailable');
           await client.close();
-          console.log('PASS: health, MCP handshake, four tools, RSS and audio');
+          console.log('PASS: health, MCP handshake, six tools, RSS and audio');
           JS
