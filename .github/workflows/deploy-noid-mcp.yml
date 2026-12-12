@@ -1,0 +1,29 @@
+name: Deploy NO ID MCP
+on:
+  push:
+    branches: [noid-mcp]
+    paths:
+      - 'mcp-worker/**'
+      - '.github/workflows/deploy-noid-mcp.yml'
+permissions:
+  contents: read
+concurrency:
+  group: noid-mcp-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npx wrangler deploy --dry-run
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
