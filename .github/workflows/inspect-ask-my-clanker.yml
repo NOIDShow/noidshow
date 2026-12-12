@@ -1,0 +1,38 @@
+name: Inspect Ask My Clanker
+on:
+  push:
+    branches: [noid-mcp]
+    paths: ['.github/workflows/inspect-ask-my-clanker.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+        working-directory: mcp-worker
+      - name: Discover public MCP tools
+        working-directory: mcp-worker
+        run: |
+          node --input-type=module <<'JS'
+          import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+          import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          const url='https://askmyclanker.com/adam';
+          const client=new Client({name:'noid-capability-inspector',version:'1.0.0'});
+          try {
+            await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+            console.log('SERVER '+JSON.stringify(client.getServerVersion()));
+            console.log('CAPABILITIES '+JSON.stringify(client.getServerCapabilities()));
+            let cursor;
+            do {
+              const page=await client.listTools(cursor?{cursor}:{});
+              console.log('DISCOVERED_TOOLS '+JSON.stringify(page.tools));
+              cursor=page.nextCursor;
+            } while(cursor);
+          } finally {await client.close();}
+          JS
