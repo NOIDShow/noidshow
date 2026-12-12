@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.noidshow/noid",
+  "name": "io.github.NOIDShow/noid",
   "title": "NO ID Podcast",
   "description": "Search NO ID podcast episodes, show notes, audio links and independent media deconstruction.",
   "repository": {
