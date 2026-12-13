@@ -1,0 +1,55 @@
+name: Verify production inbox
+on:
+  push:
+    branches: [noid-mcp]
+    paths: ['.github/workflows/verify-inbox.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit @modelcontextprotocol/sdk@1.25.0
+      - name: Test live messaging
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+          import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          const base='https://mcp.noidshow.com';
+          const client=new Client({name:'NO ID inbox verification',version:'1.0.0'});
+          await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
+          const {tools}=await client.listTools();
+          for(const n of ['latest_episodes','search_episodes','get_episode','show_info','get_transcript','search_transcripts','send','status']) assert(tools.some(t=>t.name===n));
+          console.log('PASS eight tools');
+          async function call(name,args){const r=await client.callTool({name,arguments:args});assert(!r.isError);return JSON.parse(r.content[0].text);}
+          const msg={kind:'note',body:'Internal authorized production verification '+process.env.GITHUB_RUN_ID,from_name:'NO ID automated test'};
+          const receipt=await call('send',msg);assert(receipt.message_id);assert.equal(receipt.status,'received');
+          console.log('PASS receipt');
+          await client.close();
+          const second=new Client({name:'NO ID verification second session',version:'1.0.0'});
+          await second.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
+          async function check(args){const r=await second.callTool({name:'status',arguments:args});return JSON.parse(r.content[0].text);}
+          assert.equal((await check({message_id:receipt.message_id})).status,'received');
+          assert.equal((await check({message_id:crypto.randomUUID()})).error,'Message not found');
+          const duplicate=await second.callTool({name:'send',arguments:msg});
+          const d=JSON.parse(duplicate.content[0].text);assert.equal(d.status,'duplicate');assert(!d.message_id);
+          console.log('PASS persistence across sessions, unknown ID and duplicate protection');
+          for(const method of ['GET','POST']) for(const headers of [{},{Authorization:'Bearer invalid'}]) assert.equal((await fetch(base+'/admin/inbox',{method,headers})).status,404);
+          console.log('PASS unauthorized admin access blocked');
+          if(process.env.ADMIN){
+            const headers={Authorization:'Bearer '+process.env.ADMIN,'Content-Type':'application/json'};
+            const inbox=await fetch(base+'/admin/inbox',{headers});assert(inbox.ok);assert((await inbox.json()).messages.some(m=>m.id===receipt.message_id));
+            const reply='Internal verification reply';
+            const res=await fetch(base+'/admin/inbox',{method:'POST',headers,body:JSON.stringify({message_id:receipt.message_id,reply})});assert(res.ok);assert.equal((await res.json()).status,'answered');
+            assert.equal((await check({message_id:receipt.message_id})).reply,reply);
+            console.log('PASS authenticated inbox and reply round trip');
+          }else console.log('SKIP authenticated tests: private admin secret not configured in this workflow');
+          await second.close();
+          JS
