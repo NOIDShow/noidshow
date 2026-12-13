@@ -31,12 +31,50 @@ const reserveWords = {
   Z: 'Zones|Zonal|Zoning-board|Zero-based|Zero-tolerance',
 };
 
-function expandAcronym(code, themeWords) {
+const additionalWords = {
+  A: 'Accreditation|Acquisitions|Adjudication|Affairs|Amnesty|Appropriations|Arbitration|Archives|Assurance|Authorization',
+  B: 'Backlog|Bailout|Banking|Bargaining|Bidders|Bonds|Border|Briefing|Broadband|Burdens',
+  C: 'Cabinet|Capacity|Censorship|Clearance|Coalition|Command|Communications|Compensation|Consolidation|Continuity',
+  D: 'Debarment|Decentralization|Decorum|Defense|Deficit|Diagnostics|Disbursement|Discipline|Discretion|District',
+  E: 'Economics|Education|Efficiency|Elections|Embargo|Employment|Entitlements|Environmental|Ethics|Exceptions',
+  F: 'Factfinding|Fairness|Fines|Forecasts|Foreign|Formalization|Framework|Fraud|Franchising|Furlough',
+  G: 'Generalization|Geospatial|Guidelines|Growth|Guarantees|Guardrails|Gatekeeping|Gazette|Gubernatorial|Grading',
+  H: 'Handbook|Hearsay|Heritage|Highways|Holidays|Hotline|Headquarters|Humanitarian|Hygiene|Hearings',
+  I: 'Identity|Immigration|Immunity|Inclusion|Incremental|Indicators|Intelligence|Intervention|Inventory|Investigation',
+  J: 'Jargon|Jettison|Journals|Journalism|Jurors|Jury|Junction|Judiciary|Justiciability|Juvenile',
+  K: 'Keycards|Keyholders|Keycodes|Keyframes|Keywords|Kickbacks|Kickoff|Kilowatts|Kindergarten|Kinetics',
+  L: 'Land|Leadership|Leases|Legislation|Leverage|Levies|Limits|Lobbying|Localization|Lockdown',
+  M: 'Mail|Maintenance|Measurement|Media|Memoranda|Merit|Messaging|Migration|Mitigation|Mobilization',
+  N: 'Names|Navigation|Negligence|Neutrality|Nominations|Noncompliance|Normalization|Notices|Nuisance|Numbers',
+  O: 'Objections|Observance|Obstruction|Occupancy|Offsets|Ombudsman|Opinions|Ordinances|Outcomes|Outlays',
+  P: 'Paperwork|Parameters|Participation|Patrol|Penalties|Petitions|Personnel|Protocol|Publication|Purchasing',
+  Q: 'Quantification|Quarantine|Quarters|Queries|Questioning|Queue|Quickstart|Quiet|Quinquennial|Quotations',
+  R: 'Ratification|Readiness|Realignment|Receipts|Reform|Reimbursement|Relations|Relief|Renewal|Resilience',
+  S: 'Screening|Secrecy|Seizure|Seminars|Service|Settlement|Simplification|Spending|Subsidies|Surveillance',
+  T: 'Targets|Telecommunications|Tenure|Terminology|Thresholds|Ticketing|Timelines|Trade|Transactions|Transfers',
+  U: 'Unification|Uniformity|Union|Unitary|University|Unlicensed|Unregistered|Unscheduled|Upgrades|Utility',
+  V: 'Vaccination|Valuation|Variances|Vendors|Venue|Veto|Violations|Visibility|Vocational|Voting',
+  W: 'Wages|Waiver|Warrants|Waste|Waterways|Weights|Whistleblowers|Withdrawals|Workload|Works',
+  X: 'Xerography|X-ray|X-rays|X-band|X-linked|Xenobiology|Xenon|Xenografts|Xylology|Xylem',
+  Y: 'Yards|Yardstick|Yearbooks|Yearly|Year-to-date|Yielding|Yield-based|Young|Youth-services|Youth-led',
+  Z: 'Zero-emissions|Zero-rating|Zero-sum|Zero-hour|Zoning-code|Zoning-review|Zone-based|Zone-wide|Zoonotic|Zoological',
+};
+
+const themeVocabulary = {
+  freedom: { A:'Autonomy|Assembly', C:'Choice|Civics', E:'Expression|Exemption', F:'Franchise|Freehold', I:'Independence|Individualism', L:'Liberties|Leave', P:'Privacy|Permissionless', R:'Rights|Recourse', S:'Speech|Sovereignty', V:'Volition|Voluntarism' },
+  money: { A:'Assets|Accounts', B:'Budget|Bankruptcy', C:'Credit|Currency', D:'Debt|Dividends', E:'Exemptions|Escrow', F:'Finance|Forfeiture', I:'Inflation|Incentives', L:'Loans|Liquidity', M:'Monetary|Mint', R:'Refunds|Royalties', S:'Solvency|Savings', T:'Tariffs|Tithes' },
+  media: { A:'Audience|Attribution', B:'Broadcast|Bylines', C:'Coverage|Commentary', E:'Editorial|Embargoes', F:'Framing|Fact-checking', I:'Influence|Interview', M:'Messaging|Manufactured', N:'Newsroom|Narration', O:'Optics|Op-eds', P:'Press|Punditry', R:'Reporting|Ratings', S:'Spin|Sources' },
+  safety: { A:'Alerts|Alarms', B:'Biosecurity|Barriers', C:'Containment|Capacity', D:'Deterrence|Detection', E:'Evacuation|Exposure', H:'Hazards|Health', I:'Incident|Interdiction', P:'Prevention|Patrol', R:'Recovery|Rescue', S:'Safeguards|Shelter', T:'Threats|Triage', W:'Warnings|Watchlists' },
+};
+
+function expandAcronym(code, themeWords, extraThemeWords) {
   const used = new Set();
   return Array.from(code, letter => {
     const available = pool => pool.split('|').filter(word => word && !used.has(word.toLowerCase()));
-    const candidates = available(themeWords[letter] || '');
-    const word = pick(candidates.length ? candidates : available(words[letter] + '|' + reserveWords[letter]));
+    const preferred = available([themeWords[letter], extraThemeWords[letter]].filter(Boolean).join('|'));
+    const general = available([words[letter], reserveWords[letter], additionalWords[letter]].join('|'));
+    const pool = preferred.length && Math.random() < 0.6 ? preferred : [...new Set([...preferred, ...general])];
+    const word = pick(pool);
     used.add(word.toLowerCase());
     return word;
   });
@@ -44,7 +82,7 @@ function expandAcronym(code, themeWords) {
 const codes=['FART','TAX','HELP','OOPS','GRIFT','NANNY','SCAM','BLOAT','FEAR','CASH','RULE','SPIN','WASTE','NOPE','PORK','BOSS'];
 const curated={FART:'Federal Authority for Regulatory Theater',GRIFT:'Government Revenue and Institutional Funding Taskforce',TAX:'Taxation Authority for X-axis Oversight',HELP:'Homeland Enforcement of Liberty Permits',OOPS:'Office of Operational Protection Standards',BLOAT:'Bureau of Legislative Oversight and Administrative Theater',FEAR:'Federal Emergency Authority for Regulation',PORK:'Public Office of Revenue and Knowledge',SCAM:'Standards Commission for Administrative Management',NANNY:'National Authority for Necessary Narrative Yield',SPIN:'Security and Public Information Network',CASH:'Commission for Administrative Spending Harmonization'};
 let current={code:'FART',name:curated.FART,mandate:'Expand oversight until oversight requires its own oversight.'};
-function generate(random=false){const input=$('agency-code');const code=random||!input.value.trim()?pick(codes.filter(x=>x!==current.code)):input.value.trim().toUpperCase();if(!/^[A-Z]{2,8}$/.test(code))return;const key=$('agency-theme').value;const t=themes[key==='random'?pick(Object.keys(themes)):key];const parts=expandAcronym(code,t.words);let name=key==='random'&&curated[code]&&Math.random()<.65?curated[code]:parts.join(' ');let mandate=pick(t.mandates.filter(x=>x!==current.mandate));current={code,name,mandate};$('out-code').textContent=code;$('out-name').textContent=name;$('out-mandate').textContent='Mandate: '+mandate;$('agency-status').textContent='';}
+function generate(random=false){const input=$('agency-code');const code=random||!input.value.trim()?pick(codes.filter(x=>x!==current.code)):input.value.trim().toUpperCase();if(!/^[A-Z]{2,8}$/.test(code))return;const key=$('agency-theme').value;const themeKey=key==='random'?pick(Object.keys(themes)):key;const t=themes[themeKey];const parts=expandAcronym(code,t.words,themeVocabulary[themeKey]);let name=key==='random'&&curated[code]&&Math.random()<.15?curated[code]:parts.join(' ');let mandate=pick(t.mandates.filter(x=>x!==current.mandate));current={code,name,mandate};$('out-code').textContent=code;$('out-name').textContent=name;$('out-mandate').textContent='Mandate: '+mandate;$('agency-status').textContent='';}
 $('agency-form').addEventListener('submit',e=>{e.preventDefault();generate()});$('agency-random').addEventListener('click',()=>{$('agency-code').value='';generate(true)});
 const text=()=>current.code+' — '+current.name+'\nMandate: '+current.mandate+'\nFictional agency / satire. Generate yours: https://noidshow.com/acronyms/';
 async function copy(){try{await navigator.clipboard.writeText(text());$('agency-status').textContent='Agency copied.'}catch{$('agency-status').textContent='Clipboard unavailable. Select the agency text to copy.'}}
