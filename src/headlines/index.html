@@ -29,11 +29,157 @@
 </section><footer>Original satire by <a href="/">The NO ID Show</a>. All generated headlines are fictional editorial treatments, not verified reporting. No real news organizations are represented.</footer></main><script>
 const $=id=>document.getElementById(id);
 const agendas={crisis:["Experts warn this could be the beginning of a much larger crisis","A growing concern with potentially far-reaching consequences","What this means for an already fragile nation","Officials urge vigilance as questions mount","A troubling sign of what may lie ahead"],outrage:["Critics demand accountability","The backlash is already underway","Advocates call for a national conversation","Why some say this is simply unacceptable","Calls for action intensify"],politics:["What this reveals about a deeply divided America","Washington weighs its response","A new flashpoint in the battle for America's future","Lawmakers face mounting pressure to act","The latest test of our democratic institutions"],fear:["Could your family be next?","What authorities want you to know","The hidden risks no one is talking about","Experts urge Americans to reconsider their daily routines","Is anyone really safe?"],click:["Here's why that matters","What happened next may surprise you","The uncomfortable truth behind this ordinary event","Five questions everyone should be asking","Here's what you need to know"]};
+
+// Shuffle each pool independently. Keep the last pick out of the next cycle's first slot.
+const decks = new Map();
+function pick(pool) {
+  let deck = decks.get(pool);
+  if (!deck?.length) {
+    const previous = deck?.last;
+    deck = [...pool];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    if (deck.length > 1 && deck.at(-1) === previous) {
+      [deck[0], deck[deck.length - 1]] = [deck.at(-1), deck[0]];
+    }
+    decks.set(pool, deck);
+  }
+  return deck.last = deck.pop();
+}
+
+const leads = {
+  cable: ["Just in","Tonight at 11","Live from the scene","Breaking overnight","Exclusive footage","News alert","This just in","Developing now","First on this network","Special coverage"],
+  paper: ["Anatomy of a story","The morning brief","From the editorial board","A nation in miniature","The Sunday essay","Behind the headlines","The long read","American life","On the record","The week in review"],
+  public: ["From our member stations","Around the kitchen table","Voices from the community","Our national dialogue","On today’s listening tour","Dispatches from Main Street","The human story","In our series on belonging","Life in a changing America","A listener writes"],
+  digital: ["So this happened","ICYMI","Plot twist","The internet has thoughts","In case you went outside","Your feed explained","We need to talk","Currently going viral","Today in discourse","Stop scrolling"],
+  fact: ["The claim","Under review","Checking the record","What we can verify","The statement in question","Evidence file","Claim circulating online","Our verdict on this claim","Reality check","For the record"],
+  expert: ["Preliminary findings","From the research desk","Case study","New data suggest","Field observation","Executive summary","The panel reports","Key finding","According to the abstract","A landmark study finds"]
+};
+const additions = {
+  crisis: [
+    "State of emergency enters its first fiscal year",
+    "The warning signs were everywhere, according to a report written Tuesday",
+    "Governor activates emergency powers left over from the last emergency",
+    "How a single incident became a trend in time for sweeps",
+    "The last time this happened was yesterday. This time is different",
+    "Officials upgrade situation from isolated to federal",
+    "A timeline of the six minutes that changed absolutely everything",
+    "Is America prepared for a second occurrence?",
+    "Task force requests permanent funding to study temporary measures",
+    "Why the road back to normal may require a toll booth",
+    "Officials declare the situation fluid until polling comes in",
+    "A nation on edge looks to a man standing next to a map",
+    "Relief bill clears first hurdle as lawmakers search for victims",
+    "Emergency summit ends with a date for the next emergency summit",
+    "What began as a local story is now a twelve-part series",
+    "The cost of doing nothing could reach zero, budget office warns"
+  ],
+  outrage: [
+    "Both sides demand an apology from a man who just got here",
+    "An entire community is furious, according to its loudest resident",
+    "The silence from celebrities has been deafening",
+    "Petition demanding answers closes comments",
+    "A third person has now weighed in",
+    "Organizers call for a boycott pending identification of a sponsor",
+    "Why your refusal to pick a side speaks volumes",
+    "Critics say the apology only makes sense in context",
+    "Residents pack town hall after learning refreshments will be served",
+    "A screenshot of a deleted post has reignited the debate we started",
+    "Neighbors describe a quiet street until the news trucks arrived",
+    "Calls for consequences grow louder as we turn up the microphone",
+    "Local man’s failure to issue a statement is itself a statement",
+    "Outrage spreads from one account to its backup",
+    "We asked twelve people for their reaction. Here are the two who yelled",
+    "The apology has been accepted by everyone except the opinion desk"
+  ],
+  politics: [
+    "What it means for the three undecided voters in Pennsylvania",
+    "Both parties vow to keep politics out of it in separate fundraising emails",
+    "Congress schedules a hearing to determine who knew what we just told you",
+    "The White House is monitoring the situation from a safe electoral distance",
+    "A rare moment of bipartisan agreement on the need for more money",
+    "The bill already has a name. Now it needs a purpose",
+    "Senator demands answers during five minutes of uninterrupted talking",
+    "Why suburban voters may decide the fate of this story",
+    "Campaigns race to secure the rights to the footage",
+    "A constitutional question nobody had until this morning",
+    "Lobbyists say a solution has been sitting in their drafts folder for years",
+    "The polls are split along the exact lines of the question",
+    "Can Washington fix this before voters find out what it costs?",
+    "A divided Congress unites behind a 1,900-page amendment",
+    "The opposition vows to repeal the parts it didn’t write",
+    "What the founding fathers might have tweeted"
+  ],
+  fear: [
+    "Could it happen on your street? We found a street just like yours",
+    "The one thing in your home our cameras keep slowly zooming in on",
+    "Authorities say there is no immediate danger. But what about later?",
+    "How close are you to someone who has done this?",
+    "Parents are being urged to have the conversation tonight",
+    "A new map shows just how close you live to a red dot",
+    "What to keep in your car in case the unthinkable becomes thinkable",
+    "There have been no reported injuries. Here’s how that could change",
+    "Why the absence of warning signs may be the first warning sign",
+    "Could your dog sense it before you do?",
+    "The risk is small. We made the graphic bigger",
+    "Is your family covered? The fine print starts on page 86",
+    "What first responders want you to stop calling them about",
+    "Officials won’t rule out a scenario we just described to them",
+    "You may already be affected and feel completely fine",
+    "The danger could be closer than the stock footage suggests"
+  ],
+  click: [
+    "We tried it for a week and now our editor wants receipts",
+    "The detail everyone missed is circled in red",
+    "Here’s how much you’d need to earn to do this in all 50 states",
+    "What your reaction says about your attachment style",
+    "We asked the internet. That was our first mistake",
+    "There’s a reason this looks familiar. You read it yesterday",
+    "Take our quiz to find out which part of this story you are",
+    "You’ll never guess which generation is getting blamed",
+    "We did the math so you could argue about it in the comments",
+    "The full video changes everything. Watch this nine-second clip",
+    "Before you form an opinion, accept all cookies",
+    "A body language expert breaks down the still photo",
+    "The answer is yes. Here are 14 paragraphs about why",
+    "What happened next is behind our paywall",
+    "We ranked every reaction from problematic to brave",
+    "This simple trick could save you a click"
+  ]
+};
+const sources = ["Federal officials","Anonymous aides","Industry insiders","Former regulators","People familiar with the matter","Independent consultants","Senior advisers","Local leaders","Policy analysts","Researchers","Agency spokespeople","Unnamed sources"];
+const angles = {
+  crisis: ["warn of a cascading failure","seek emergency appropriations","raise the alert level to orange","call for a coordinated response","predict a difficult winter","say the window for action is closing","brace for a nationwide shortage","urge calm at a midnight briefing"],
+  outrage: ["condemn the lack of condemnation","demand an independent investigation","question the timing of the apology","call the backlash long overdue","break their silence","say a line has been crossed","urge sponsors to reconsider","take offense on behalf of others"],
+  politics: ["see an opening in the Midwest","predict a bruising primary","say the optics could sink the bill","float a new federal mandate","urge the president to intervene","see a path to 270","blame the previous administration","call for a cabinet-level position"],
+  fear: ["urge families to stock up","advise checking on elderly neighbors","warn that children may be watching","recommend a second lock","say it could happen again without warning","raise concerns about long-term exposure","urge travelers to reconsider","refuse to put a number on the risk"],
+  click: ["reveal the one detail that changes everything","share their top tips for beginners","explain the viral trend in six charts","reveal what it really costs","weigh in on the wildest fan theories","share the secret to getting it right","explain why everyone is suddenly obsessed","rank the most shocking moments"]
+};
+const narratives = Object.keys(agendas);
+for (const key of narratives) {
+  agendas[key].push(...additions[key], ...angles[key].map(angle => () => pick(sources) + " " + angle));
+}
+const formats = ["plain","lead","quote","dash","bulletin","postscript"];
+function compose(event, style, agenda) {
+  const item = pick(agendas[agenda === "random" ? pick(narratives) : agenda]);
+  const line = typeof item === "function" ? item() : item;
+  const spin = line + (line.endsWith("?") ? "" : ".");
+  switch (pick(formats)) {
+    case "lead": return pick(leads[style]) + ": " + event + ". " + spin;
+    case "quote": return pick(leads[style]) + ": “" + event + "” — " + spin;
+    case "dash": return event + " — " + spin;
+    case "bulletin": return pick(leads[style]) + " | " + event + ". " + spin;
+    case "postscript": return "“" + event + "” — " + spin;
+    default: return event + ". " + spin;
+  }
+}
 const newsrooms={cable:{name:"CONTINUOUS NEWS NETWORK",tag:"BREAKING NEWS",bg:"#101d34",fg:"#ffffff",accent:"#c32432",font:"Arial",sub:"DEVELOPING STORY"},paper:{name:"THE DAILY CONSENSUS",tag:"ANALYSIS",bg:"#f2ebdb",fg:"#211d18",accent:"#8d302b",font:"Georgia",sub:"THE BIG PICTURE"},public:{name:"PUBLIC NARRATIVE SERVICE",tag:"IN CONTEXT",bg:"#e8e9e4",fg:"#172b35",accent:"#28727a",font:"Georgia",sub:"A NATIONAL CONVERSATION"},digital:{name:"THE DAILY CLICK",tag:"TRENDING",bg:"#fff2d9",fg:"#201b20",accent:"#a51b70",font:"Arial",sub:"EVERYTHING YOU NEED TO KNOW"},fact:{name:"CONTEXT AUTHORITY",tag:"FACT CHECK",bg:"#e8f0f6",fg:"#17263c",accent:"#355a88",font:"Arial",sub:"RATING: NEEDS MORE CONTEXT"},expert:{name:"THE EXPERT DESK",tag:"EXPERT ANALYSIS",bg:"#172d29",fg:"#f4f0e4",accent:"#b38a42",font:"Georgia",sub:"THE CONSENSUS IS IN"}};
-let current="",last="",currentStyle="cable";const canvas=$("art"),ctx=canvas.getContext("2d");
+let current="",currentStyle="cable";const canvas=$("art"),ctx=canvas.getContext("2d");
 function wrap(s,max){let lines=[],line="";for(const word of s.split(/\s+/)){let candidate=line?line+" "+word:word;if(ctx.measureText(candidate).width>max&&line){lines.push(line);line=word}else line=candidate;while(ctx.measureText(line).width>max&&line.length>1){let cut=line.length-1;while(cut>1&&ctx.measureText(line.slice(0,cut)).width>max)cut--;lines.push(line.slice(0,cut));line=line.slice(cut)}}if(line)lines.push(line);return lines}
 function draw(){const n=newsrooms[currentStyle];ctx.fillStyle=n.bg;ctx.fillRect(0,0,1200,900);ctx.fillStyle=n.accent;ctx.fillRect(0,0,1200,22);ctx.fillStyle=n.fg;ctx.font="bold 39px Arial";ctx.fillText(n.name,56,89);ctx.fillStyle=n.accent;ctx.fillRect(56,130,1088,78);ctx.fillStyle="#fff";ctx.font="bold 36px Arial";ctx.fillText(n.tag,76,181);let size=80,lines;do{ctx.font="bold "+size+"px "+n.font;lines=wrap(current,1080);if(lines.length*size*1.13<=490)break;size-=2}while(size>24);ctx.fillStyle=n.fg;let y=260+size;for(const line of lines){ctx.fillText(line,56,y);y+=size*1.13}ctx.fillStyle=n.accent;ctx.fillRect(56,750,1088,4);ctx.fillStyle=n.fg;ctx.font="bold 25px Arial";ctx.fillText(n.sub,56,795);ctx.font="bold 23px Arial";ctx.fillText("SATIRE • NOT ACTUAL NEWS",56,855);ctx.textAlign="right";ctx.fillText("NOIDSHOW.COM/HEADLINES",1144,855);ctx.textAlign="left";canvas.setAttribute("aria-label",current+" — satire");$("headline").textContent=current}
-function generate(){let event=$("event").value.trim().replace(/\s+/g," ").replace(/[.!?]+$/,"");if(!event){$("status").textContent="Enter an event first.";return}event=event[0].toUpperCase()+event.slice(1);let key=$("agenda").value;let pool=key==="random"?Object.values(agendas).flat():agendas[key];let choices=pool.filter(x=>event+". "+x+"."!==last);let suffix=choices[Math.floor(Math.random()*choices.length)];current=event+". "+suffix+(suffix.endsWith("?")?"":".");last=current;currentStyle=$("style").value;draw();$("status").textContent=""}
+function generate(){let event=$("event").value.trim().replace(/\s+/g," ").replace(/[.!?]+$/,"");if(!event){$("status").textContent="Enter an event first.";return}event=event[0].toUpperCase()+event.slice(1);currentStyle=$("style").value;current=compose(event,currentStyle,$("agenda").value);draw();$("status").textContent=""}
 $("form").addEventListener("submit",e=>{e.preventDefault();generate()});document.querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>{$("event").value=b.dataset.event;generate()});$("style").onchange=()=>{currentStyle=$("style").value;draw()};
 $("download").onclick=()=>canvas.toBlob(blob=>{if(!blob)return;let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="noid-narrative-machine.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);$("status").textContent="Image prepared."},"image/png");
 const shareText=()=>current+" — SATIRE | https://noidshow.com/headlines/";
