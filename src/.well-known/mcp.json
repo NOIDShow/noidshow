@@ -8,12 +8,21 @@
     "source": "github",
     "subfolder": "mcp-worker"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://noidshow.com",
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://mcp.noidshow.com/mcp"
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://noidshow.com/assets/img/cover-800.jpg",
+      "mimeType": "image/jpeg",
+      "sizes": [
+        "800x800"
+      ]
     }
   ]
 }
