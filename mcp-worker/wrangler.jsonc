@@ -10,5 +10,21 @@
       "pattern": "mcp.noidshow.com",
       "custom_domain": true
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "INBOX",
+        "class_name": "Inbox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "inbox-v1",
+      "new_sqlite_classes": [
+        "Inbox"
+      ]
+    }
   ]
 }
