@@ -130,7 +130,7 @@ export class Inbox {
  const {privateKey}=await this.keys();
  const key=await crypto.subtle.importKey("jwk",privateKey,{name:"Ed25519"},false,["sign"]);
  const bytes=new Uint8Array(await crypto.subtle.sign("Ed25519",key,new TextEncoder().encode(payload)));
- return json({algorithm:"Ed25519",kid:"noid-signing-v1",signature:btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"")});
+ return json({algorithm:"Ed25519",kid:"noid-signing-v1",signature:btoa(String.fromCharCode(...bytes)).split("+").join("-").split("/").join("_").replace(/=+$/,"")});
  }
  if(path==="/admin"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,created,payload,reply FROM messages ORDER BY created DESC LIMIT 100").toArray()});
  let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
