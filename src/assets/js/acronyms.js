@@ -2,10 +2,49 @@ const $=id=>document.getElementById(id);
 const words={A:'Authority|Administrative|Accountability|Approved',B:'Bureau|Budgetary|Behavioral',C:'Commission|Compliance|Consensus|Control',D:'Department|Directive|Domestic',E:'Emergency|Enforcement|Equity',F:'Federal|Fiscal|Freedom',G:'Government|Guidance|General',H:'Homeland|Harmonization|Human',I:'Information|Integrity|Institutional',J:'Joint|Jurisdictional|Judicial',K:'Knowledge|Key|Kinetic',L:'Liberty|Licensing|Legislative',M:'Management|Mandatory|Monitoring',N:'National|Narrative|Necessary',O:'Office|Oversight|Operational',P:'Public|Protection|Permitting',Q:'Quality|Quota|Qualified',R:'Regulatory|Revenue|Review',S:'Security|Safety|Standards',T:'Taxation|Transparency|Theater',U:'Universal|Unified|Unnecessary',V:'Verification|Voluntary|Vigilance',W:'Welfare|Washington|Workforce',X:'Xenial|Xerographic|X-axis',Y:'Youth|Yearly|Yield',Z:'Zero|Zoning|Zealous'};
 const themes={freedom:{words:{F:'Freedom|Federal',C:'Compliance|Consent',L:'Liberty|Licensing',P:'Permission|Permitting'},mandates:['Protect your freedom by requiring prior authorization to exercise it.','Ensure voluntary compliance through mandatory participation.','Streamline the application process for permission to be left alone.']},money:{words:{T:'Taxation|Treasury',R:'Revenue|Redistribution',B:'Budgetary|Borrowing',F:'Fiscal|Funding'},mandates:['Reduce waste by establishing a permanent committee to study waste.','Ensure every dollar saved is allocated to a new administrative expense.','Provide emergency funding for the office responsible for requesting emergency funding.']},media:{words:{N:'Narrative|News',C:'Consensus|Context',I:'Information|Integrity',T:'Truth|Transparency'},mandates:['Ensure independent thought remains consistent with approved conclusions.','Provide additional context until the original facts are no longer recognizable.','Coordinate spontaneous public consensus across all participating institutions.']},safety:{words:{E:'Emergency|Enforcement',S:'Safety|Security',P:'Protection|Preparedness',R:'Risk|Response'},mandates:['Maintain emergency readiness by extending the emergency indefinitely.','Eliminate unnecessary risk by requiring a permit for ordinary activity.','Protect the public from the unforeseen consequences of public protection.']}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+const reserveWords = {
+  A: 'Advisory|Allocations|Auditing|Assessment',
+  B: 'Branch|Benefits|Binding|Baseline|Benchmark',
+  C: 'Council|Coordination|Credentialing|Certification',
+  D: 'Division|Delegation|Development|Documentation|Disclosure',
+  E: 'Executive|Evaluation|Eligibility|Emergency|Expenditure|Exemptions',
+  F: 'Facilities|Funding|Forecasting|Facilitation|Fiduciary',
+  G: 'Governance|Grants|Grievance|Goals|Geographic',
+  H: 'Housing|Health|Hazard|Hearing|Hierarchy',
+  I: 'Initiative|Inspection|Infrastructure|Implementation|Interagency',
+  J: 'Justice|Justification|Jurisdiction|Judgment|Jobs',
+  K: 'Keeper|Kiosk|Keynote|Knowledgebase|Keystone',
+  L: 'Legal|Liaison|Logistics|Liability|Labor',
+  M: 'Mandate|Metrics|Municipal|Mediation|Modernization',
+  N: 'Notification|Nomination|Negotiation|Norms|Network',
+  O: 'Operations|Outreach|Objectives|Organization|Obligations',
+  P: 'Policy|Planning|Procurement|Personnel|Program',
+  Q: 'Qualifications|Quantitative|Quarterly|Questionnaire|Quorum',
+  R: 'Records|Reporting|Requirements|Reconciliation|Registration',
+  S: 'Services|Sanctions|Secretariat|Statutory|Subcommittee',
+  T: 'Taskforce|Technical|Training|Tracking|Treasury',
+  U: 'Utilization|Urban|Units|Updates|Undersecretary',
+  V: 'Validation|Vetting|Variance|Volunteers|Values',
+  W: 'Workgroup|Waivers|Watchdog|Workflow|Workplace',
+  X: 'X-coordinate|X-factor|X-dimension|X-variable|X-intercept',
+  Y: 'Yearbook|Year-end|Year-round|Youthful|Yearlong',
+  Z: 'Zones|Zonal|Zoning-board|Zero-based|Zero-tolerance',
+};
+
+function expandAcronym(code, themeWords) {
+  const used = new Set();
+  return Array.from(code, letter => {
+    const available = pool => pool.split('|').filter(word => word && !used.has(word.toLowerCase()));
+    const candidates = available(themeWords[letter] || '');
+    const word = pick(candidates.length ? candidates : available(words[letter] + '|' + reserveWords[letter]));
+    used.add(word.toLowerCase());
+    return word;
+  });
+}
 const codes=['FART','TAX','HELP','OOPS','GRIFT','NANNY','SCAM','BLOAT','FEAR','CASH','RULE','SPIN','WASTE','NOPE','PORK','BOSS'];
 const curated={FART:'Federal Authority for Regulatory Theater',GRIFT:'Government Revenue and Institutional Funding Taskforce',TAX:'Taxation Authority for X-axis Oversight',HELP:'Homeland Enforcement of Liberty Permits',OOPS:'Office of Operational Protection Standards',BLOAT:'Bureau of Legislative Oversight and Administrative Theater',FEAR:'Federal Emergency Authority for Regulation',PORK:'Public Office of Revenue and Knowledge',SCAM:'Standards Commission for Administrative Management',NANNY:'National Authority for Necessary Narrative Yield',SPIN:'Security and Public Information Network',CASH:'Commission for Administrative Spending Harmonization'};
 let current={code:'FART',name:curated.FART,mandate:'Expand oversight until oversight requires its own oversight.'};
-function generate(random=false){const input=$('agency-code');const code=random||!input.value.trim()?pick(codes.filter(x=>x!==current.code)):input.value.trim().toUpperCase();if(!/^[A-Z]{2,8}$/.test(code))return;const key=$('agency-theme').value;const t=themes[key==='random'?pick(Object.keys(themes)):key];const parts=[...code].map(c=>pick((t.words[c]||words[c]).split('|')));let name=key==='random'&&curated[code]&&Math.random()<.65?curated[code]:parts.join(' ');let mandate=pick(t.mandates.filter(x=>x!==current.mandate));current={code,name,mandate};$('out-code').textContent=code;$('out-name').textContent=name;$('out-mandate').textContent='Mandate: '+mandate;$('agency-status').textContent='';}
+function generate(random=false){const input=$('agency-code');const code=random||!input.value.trim()?pick(codes.filter(x=>x!==current.code)):input.value.trim().toUpperCase();if(!/^[A-Z]{2,8}$/.test(code))return;const key=$('agency-theme').value;const t=themes[key==='random'?pick(Object.keys(themes)):key];const parts=expandAcronym(code,t.words);let name=key==='random'&&curated[code]&&Math.random()<.65?curated[code]:parts.join(' ');let mandate=pick(t.mandates.filter(x=>x!==current.mandate));current={code,name,mandate};$('out-code').textContent=code;$('out-name').textContent=name;$('out-mandate').textContent='Mandate: '+mandate;$('agency-status').textContent='';}
 $('agency-form').addEventListener('submit',e=>{e.preventDefault();generate()});$('agency-random').addEventListener('click',()=>{$('agency-code').value='';generate(true)});
 const text=()=>current.code+' — '+current.name+'\nMandate: '+current.mandate+'\nFictional agency / satire. Generate yours: https://noidshow.com/acronyms/';
 async function copy(){try{await navigator.clipboard.writeText(text());$('agency-status').textContent='Agency copied.'}catch{$('agency-status').textContent='Clipboard unavailable. Select the agency text to copy.'}}
