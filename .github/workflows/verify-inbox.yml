@@ -50,6 +50,6 @@ jobs:
             const res=await fetch(base+'/admin/inbox',{method:'POST',headers,body:JSON.stringify({message_id:receipt.message_id,reply})});assert(res.ok);assert.equal((await res.json()).status,'answered');
             assert.equal((await check({message_id:receipt.message_id})).reply,reply);
             console.log('PASS authenticated inbox and reply round trip');
-          }else console.log('SKIP authenticated tests: private admin secret not configured in this workflow');
+          }else throw new Error('Required administrative test secret missing');
           await second.close();
           JS
