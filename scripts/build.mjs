@@ -108,7 +108,6 @@ function header(nav) {
       <a href="${p}#about">About</a>
       <a href="${p}#newsletter">Newsletter</a>
       <a href="${p}#contact">Contact</a>
-      <a href="/headlines/">Narrative Machine</a>
     </nav>
     <div class="header-cta">
       <a class="btn btn--red" href="${p}#support">${icon('heart')}<span>Donate</span></a>
@@ -130,12 +129,13 @@ function footer(nav) {
       <p class="footer-mark" aria-label="NO ID">N<i></i><span>ID</span></p>
       <div class="footer-cols">
         <div><h2>Show</h2><ul>
-          <li><a href="/episodes/">Episodes</a></li><li><a href="/acronyms/">Government Acronym Generator</a></li><li><a href="/media-deconstruction/">Media deconstruction</a></li><li><a href="/live/">Live</a></li><li><a href="${p}#about">About</a></li><li><a href="${p}#support">Donate</a></li><li><a href="${p}#newsletter">Newsletter</a></li>
+          <li><a href="/episodes/">Episodes</a></li><li><a href="/media-deconstruction/">Media deconstruction</a></li><li><a href="/live/">Live</a></li><li><a href="${p}#about">About</a></li><li><a href="${p}#support">Donate</a></li><li><a href="${p}#newsletter">Newsletter</a></li>
         </ul></div>
         <div><h2>Listen</h2><ul>${listen.map((l) => `<li><a href="${esc(l.url)}" ${ext}>${esc(l.label)}</a></li>`).join('')}</ul></div>
         <div><h2>Contact</h2><ul>
           <li><a href="mailto:${site.email}">Email us</a></li><li><a href="${site.voicemail}" ${ext}>Voicemail</a></li>
         </ul></div>
+        <div><h2>Extras</h2><ul><li><a href="/headlines/">Narrative Machine</a></li><li><a href="/acronyms/">Government Acronym Generator</a></li></ul></div>
       </div>
     </div>
     <div class="footer-bottom">
