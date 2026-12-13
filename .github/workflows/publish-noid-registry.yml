@@ -4,7 +4,6 @@ on:
     branches: [noid-mcp]
     paths:
       - mcp-worker/server.json
-      - .github/workflows/publish-noid-registry.yml
 permissions:
   contents: read
   id-token: write
@@ -23,4 +22,4 @@ jobs:
           ./mcp-publisher publish mcp-worker/server.json
       - name: Verify registry listing
         run: |
-          curl -fsS 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.NOIDShow%2Fnoid' | jq -e '.servers[] | select(.server.name == "io.github.NOIDShow/noid" and .server.version == "1.0.0")'
+          curl -fsS 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.NOIDShow%2Fnoid' | jq -e --arg version "$(jq -r .version mcp-worker/server.json)" --arg icon "$(jq -r .icons[0].src mcp-worker/server.json)" '.servers[] | select(.server.name == "io.github.NOIDShow/noid" and .server.version == $version and (.server.icons // [] | any(.src == $icon)))'
