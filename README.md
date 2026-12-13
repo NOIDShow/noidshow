@@ -1,5 +1,7 @@
 # NO ID website (noidshow.com)
 
+[![mcptry](https://mcptry.com/badge/io.github.NOIDShow/noid)](https://mcptry.com/servers/io.github.NOIDShow/noid)
+
 A fast static site for the NO ID podcast, built for **Cloudflare Pages** (free tier).
 
 - Plain HTML, CSS and JS. No framework and no npm dependencies, just Node 18+ to build.
