@@ -18,10 +18,10 @@
   ],
   "icons": [
     {
-      "src": "https://noidshow.com/assets/img/cover-800.jpg",
-      "mimeType": "image/jpeg",
+      "src": "https://noidshow.com/assets/img/no-id-circle-final.webp",
+      "mimeType": "image/webp",
       "sizes": [
-        "800x800"
+        "768x768"
       ]
     }
   ]
