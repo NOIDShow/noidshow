@@ -44,7 +44,7 @@ const ver = Date.now().toString(36); // cache-buster for css/js
 const ext = 'target="_blank" rel="noopener"';
 const listen = site.listen.filter((l) => l.url);
 
-function head({ title, description = site.description, path = '/', noindex }) {
+function head({ title, description = site.description, path = '/', noindex, episodeImage }) {
   const url = site.url + (path === '/404' ? '/' : path);
   const ld = path === '/' ? `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org',
@@ -52,7 +52,7 @@ function head({ title, description = site.description, path = '/', noindex }) {
     name: site.name,
     url: site.url,
     description: site.description,
-    image: `${site.url}/assets/img/cover-800.jpg`,
+    image: site.url + site.branding.logo,
     webFeed: site.feed,
     author: [{ '@type': 'Person', name: 'Paul Banducci' }, { '@type': 'Person', name: 'Scott Moskowitz' }],
     sameAs: [...listen.map((l) => l.url), ...site.socials.map((s) => s.url)],
@@ -75,12 +75,13 @@ ${path === "/acronyms/" ? `<meta property="og:image" content="${site.url}/assets
 <meta property="og:image:width" content="1672"><meta property="og:image:height" content="941">
 <meta property="og:image:type" content="image/png">
 <meta name="twitter:image" content="${site.url}/assets/img/acronyms-og.png">
-<meta name="twitter:image:alt" content="Vintage satirical Government Acronym Generator poster">` : `<meta property="og:image" content="${site.url}/assets/img/og.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`}
+<meta name="twitter:image:alt" content="Vintage satirical Government Acronym Generator poster">` : `<meta property="og:image" content="${esc(episodeImage || site.url + site.branding.logo)}">
+<meta name="twitter:image" content="${esc(episodeImage || site.url + site.branding.logo)}">
+${episodeImage ? '' : `<meta property="og:image:width" content="${site.branding.size}"><meta property="og:image:height" content="${site.branding.size}"><meta property="og:image:type" content="${site.branding.mimeType}">`}`}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@thenoidshow">
-<link rel="icon" href="/assets/img/no-id-favicon-final.png" type="image/png">
-<link rel="apple-touch-icon" href="/assets/img/no-id-touch-final.png">
+<link rel="icon" href="${site.branding.favicon}" type="image/png">
+<link rel="apple-touch-icon" href="${site.branding.touchIcon}">
 <link rel="alternate" type="application/rss+xml" title="NO ID podcast feed" href="${site.feed}">
 <link rel="alternate" type="application/json" title="NO ID MCP server manifest" href="/.well-known/mcp.json">
 <link rel="preload" href="/assets/fonts/ultra-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -102,7 +103,7 @@ function header(nav) {
 <header class="site-header">
   <div class="wrap">
     <a class="brand" href="/" aria-label="NO ID home">
-      <span class="brand__badge"><img src="/assets/img/no-id-circle-final.webp" width="768" height="768" alt="NO ID"></span>
+      <span class="brand__badge"><img src="${site.branding.logo}" width="768" height="768" alt="NO ID"></span>
       <span>The NO ID Show<br>Live from North Idaho</span>
     </a>
     <nav class="nav" id="nav" aria-label="Main">
@@ -256,6 +257,10 @@ for (const file of await walk(SRC)) {
   await mkdir(dirname(dest), { recursive: true });
   if (file.endsWith('.html')) {
     await writeFile(dest, render(await readFile(file, 'utf8'), rel));
+  } else if (rel === '.well-known/mcp.json') {
+    const manifest = JSON.parse(await readFile(file, 'utf8'));
+    manifest.icons = [{src: site.url + site.branding.logo, mimeType: site.branding.mimeType, sizes: [`${site.branding.size}x${site.branding.size}`]}];
+    await writeFile(dest, JSON.stringify(manifest, null, 2) + '\n');
   } else {
     await cp(file, dest);
   }
@@ -280,7 +285,7 @@ for (const ep of episodes) {
   }
   const schema = {'@context':'https://schema.org','@type':'PodcastEpisode',name:ep.name,description:ep.summary,url:site.url+path,datePublished:ep.date,episodeNumber:ep.number ?? undefined,image:ep.image,partOfSeries:{'@type':'PodcastSeries',name:site.name,url:site.url,webFeed:site.feed},associatedMedia:{'@type':'MediaObject',contentUrl:ep.audio}};
   const json = JSON.stringify(schema).replace(/</g, '\\u003c');
-  const html = head({title,description,path}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(title) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
+  const html = head({title,description,path,episodeImage:ep.image}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(title) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
   const dir = join(OUT,'episodes',key);
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),html);
