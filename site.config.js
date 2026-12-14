@@ -5,6 +5,14 @@
 export default {
   url: 'https://noidshow.com',
   name: 'NO ID',
+  // Permanent show identity; episode and tool artwork are separate.
+  branding: {
+    logo: '/assets/img/no-id-circle-final.webp',
+    mimeType: 'image/webp',
+    size: 768,
+    favicon: '/assets/img/no-id-favicon-final.png',
+    touchIcon: '/assets/img/no-id-touch-final.png',
+  },
   tagline: "Idaho's mainstream media, deconstructed.",
   description:
     "NO ID is an independent, value-for-value media deconstruction podcast with Paul Banducci and Scott Moskowitz. Local news to national media, deconstructed.",
