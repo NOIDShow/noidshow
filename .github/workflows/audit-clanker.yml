@@ -1,0 +1,62 @@
+name: Audit Clanker interoperability
+on:
+  push:
+    branches: [noid-mcp]
+    paths: ['.github/workflows/audit-clanker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit @modelcontextprotocol/sdk@1.25.0
+      - name: Read-only public and private checks
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+          import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          import {webcrypto} from 'node:crypto';
+          const match=/noidshow\.com|noid-podcast|\bNO ID\b|Banducci|Moskowitz/i;
+          async function check(name,fn){try{await fn()}catch(e){console.log(name,'ERROR',e.name)}}
+          async function connect(url){let c=new Client({name:'NO ID read-only audit',version:'1'});await c.connect(new StreamableHTTPClientTransport(new URL(url)));return c}
+          await check('Adam',async()=>{
+            let c=await connect('https://askmyclanker.com/adam');
+            let t=(await c.listTools()).tools;
+            console.log('ADAM_SCHEMA',JSON.stringify(t.filter(x=>['send','status','replies','start_here'].includes(x.name))));
+            let s=await c.callTool({name:'start_here',arguments:{}});
+            console.log('ADAM_START',JSON.stringify(s).slice(0,18000));
+            await c.close();
+          });
+          await check('directory',async()=>{
+            for(let path of ['/.well-known/agents.json','/.well-known/clankers.json','/directory','/directory.json','/llms.txt','/']){
+              try{let r=await fetch('https://askmyclanker.com'+path,{signal:AbortSignal.timeout(10000)});let s=await r.text();console.log('DIRECTORY_PROBE',path,r.status,r.headers.get('content-type'),'NOID_MATCH',match.test(s));if(r.ok){let links=[...s.matchAll(/(?:href=["']([^"']+)["']|https?:\/\/[^\s"'<>]+)/g)].map(m=>m[1]||m[0]).filter(x=>/directory|registry|index|\.json|clanker/i.test(x));console.log('DIRECTORY_LINKS',JSON.stringify([...new Set(links)].slice(0,40)));if(match.test(s))console.log('MATCH_CONTEXT',s.match(/.{0,100}(?:noidshow\.com|noid-podcast|\bNO ID\b).{0,100}/i)?.[0]);}}catch(e){console.log('PROBE_ERROR',path,e.name)}
+            }
+          });
+          await check('signature',async()=>{
+            let c=await connect('https://mcp.noidshow.com/mcp');
+            console.log('NOID_SCHEMA',JSON.stringify((await c.listTools()).tools.filter(x=>['send','status','start_here'].includes(x.name))));
+            let r=await c.callTool({name:'start_here',arguments:{}});
+            let p=r._meta?.['noid/signature'];
+            let k=await (await fetch('https://mcp.noidshow.com/.well-known/key')).json();
+            let key=await webcrypto.subtle.importKey('jwk',k.publicKey,{name:'Ed25519'},false,['verify']);
+            console.log('SIGNATURE_VALID',await webcrypto.subtle.verify('Ed25519',key,Buffer.from(p.signature,'base64url'),Buffer.from(p.payload)));
+            console.log('SIGNED_CONTENT_MATCH',JSON.stringify(JSON.parse(p.payload))===JSON.stringify(r.content));
+            await c.close();
+          });
+          await check('inbox',async()=>{
+            if(!process.env.ADMIN){console.log('INBOX_SECRET_MISSING');return}
+            let r=await fetch('https://mcp.noidshow.com/admin/inbox',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
+            console.log('INBOX_HTTP',r.status);
+            if(!r.ok)return;
+            let a=(await r.json()).messages;
+            let external=a.filter(m=>!/Internal authorized production verification|NO ID automated test/i.test(JSON.stringify(m.payload)));
+            console.log('INBOX_COUNTS',JSON.stringify({total:a.length,nonTest:external.length,unanswered:external.filter(m=>!m.reply).length,adamRelated:external.filter(m=>/adam curry|askmyclanker|adam.s clanker/i.test(JSON.stringify(m.payload))).length}));
+          });
+          JS
