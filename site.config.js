@@ -39,7 +39,7 @@ export default {
   ],
 
   donate: {
-    paypal: 'https://www.paypal.com/ncp/payment/4AZ9NCBJ9QMV2',
+    paypal: 'https://www.paypal.com/donate/?hosted_button_id=SXUENH2SMXNGC',
     patreon: 'https://patreon.com/NOIDSHOW',
     venmo: 'https://venmo.com/noidshow?txn=pay',
     bitcoin: 'bc1qjepexp6ht0xm2rup9t9hy6lcwnrsq4qaw0qaqy',
