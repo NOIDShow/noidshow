@@ -1,0 +1,26 @@
+name: Check Adam reply state
+on:
+  push:
+    branches: [noid-mcp]
+    paths: ['.github/workflows/check-adam-reply.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check reply state without private contents
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          assert(process.env.ADMIN,'Admin credential unavailable');
+          const r=await fetch('https://mcp.noidshow.com/admin/outbox/adam-reply-state',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
+          assert.equal(r.status,200,'Authenticated check unavailable');
+          const s=await r.json();
+          console.log('REPLY_STATE',JSON.stringify({found:s.found,checked:s.checked,failed:s.failed,replyPresent:s.replyPresent,changed:s.changed,unclassified:s.unclassified}));
+          assert(s.found&&s.checked>0&&s.failed===0,'Check incomplete');
+          JS
