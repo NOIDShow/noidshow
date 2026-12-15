@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
+import { connectClanker } from "./clanker-client.js";
 const feed="https://media.rss.com/noid/feed.xml";
 const site="https://noidshow.com/";
 const arr=x=>Array.isArray(x)?x:x?[x]:[];
@@ -85,6 +86,7 @@ function server(env,request){
  }
  return s;
 }
+function constantTimeBearer(value,token){const p="Bearer ";if(typeof value!=="string"||!value.startsWith(p))return false;const a=new TextEncoder().encode(value.slice(p.length)),b=new TextEncoder().encode(token);if(a.length!==b.length)return false;let d=0;for(let i=0;i<b.length;i++)d|=a[i]^b[i];return d===0}
 export default {async fetch(request,env){
  const u=new URL(request.url);
  if(u.pathname==="/")return Response.json({name:"NO ID MCP",endpoint:"/mcp",version:"0.1.0"});
@@ -92,10 +94,20 @@ export default {async fetch(request,env){
  if(request.method!=="GET")return new Response("Method not allowed",{status:405});
  return signing(env).fetch("https://internal/key");
  }
+ if(u.pathname.startsWith("/admin/")){
+ if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||!constantTimeBearer(request.headers.get("Authorization"),env.INBOX_ADMIN_TOKEN))return new Response("Not found",{status:404});
+ if(u.pathname==="/admin/remote-test"){
+ if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
+ let body;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
+ if(!["adam","robert"].includes(body?.target))return Response.json({error:"Unsupported Clanker target"},{status:400});
+ try{const c=await connectClanker(body.target);const result={ok:true,target:c.target,endpoint:c.endpoint,protocolVersion:c.protocolVersion,serverInfo:c.serverInfo,capabilities:c.capabilities,tools:c.tools.map(t=>({name:t.name,description:t.description||"",inputSchema:t.inputSchema||{}}))};c.close();return Response.json(result,{headers:{"Cache-Control":"no-store"}})}
+ catch(error){return Response.json({ok:false,target:body.target,error:String(error?.message||"Remote MCP connection failed").slice(0,240)},{status:502,headers:{"Cache-Control":"no-store"}})}
+ }
  if(u.pathname==="/admin/inbox"){
- if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.INBOX_ADMIN_TOKEN)return new Response("Not found",{status:404});
  if(!["GET","POST"].includes(request.method))return new Response("Method not allowed",{status:405});
  return env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/admin",{method:request.method,body:request.method==="POST"?await request.text():undefined});
+ }
+ return new Response("Not found",{status:404});
  }
  if(u.pathname!=="/mcp")return new Response("Not found",{status:404});
  const origin=request.headers.get("Origin");
