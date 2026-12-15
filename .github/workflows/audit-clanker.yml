@@ -46,9 +46,19 @@ jobs:
           const adamEnvelope=JSON.parse(adamStart.content[0].text);
           console.log('ADAM_PROTOCOL',JSON.stringify({tools:adamTools.map(t=>t.name),spec:adamEnvelope.spec,server:adamEnvelope.server,licence:adamEnvelope.licence}));
           try {
-            const keyDoc=await (await fetch('https://askmyclanker.com/adam/.well-known/key')).json();
-            const publicKey=await webcrypto.subtle.importKey('jwk',keyDoc.publicKey||keyDoc.public_key,{name:'Ed25519'},false,['verify']);
-            const sig=Buffer.from(adamEnvelope.signature,'base64url');
+            const keyResponse=await fetch('https://askmyclanker.com/adam/.well-known/key');
+            const keyText=await keyResponse.text();
+            let keyDoc;try{keyDoc=JSON.parse(keyText)}catch{keyDoc=null}
+            const material=keyDoc?.publicKey||keyDoc?.public_key||keyDoc?.key||keyDoc;
+            let publicKey;
+            if(material&&typeof material==='object'&&material.kty) publicKey=await webcrypto.subtle.importKey('jwk',material,{name:'Ed25519'},false,['verify']);
+            else {
+              const pem=typeof material==='string'?material:keyText;
+              const der=Buffer.from(pem.replace(/-----[^-]+-----/g,'').replace(/\\s/g,''),'base64');
+              publicKey=await webcrypto.subtle.importKey('spki',der,{name:'Ed25519'},false,['verify']);
+            }
+            const signatureValue=typeof adamEnvelope.signature==='string'?adamEnvelope.signature:adamEnvelope.signature?.value;
+            const sig=Buffer.from(signatureValue,'base64url');
             const candidates=[];
             for(const field of ['signature','signed_by']){
               const copy={...adamEnvelope};delete copy[field];
@@ -60,7 +70,7 @@ jobs:
             const verified=!!match;
             if(match)assert.equal(await webcrypto.subtle.verify('Ed25519',publicKey,sig,Buffer.from(match.bytes.toString()+' ')),false);
             console.log('ADAM_SIGNATURE',JSON.stringify({verified,payload:match?.label||null,tamperRejected:!!match}));
-          } catch(e) { console.log('ADAM_SIGNATURE_ERROR',e.name); }
+          } catch(e) { console.log('ADAM_SIGNATURE_ERROR',e.name,String(e.message).slice(0,160)); }
           await adam.close();
 
           const robert=await connect('https://roberts-clanker.robvc1975.workers.dev/robert','NO ID interoperability audit');
