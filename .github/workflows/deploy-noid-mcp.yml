@@ -242,6 +242,6 @@ jobs:
           const r=await fetch('https://mcp.noidshow.com/admin/outbox/adam-reply-state',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
           assert.equal(r.status,200,'Authenticated reply check unavailable');
           const s=await r.json();
-          console.log('ADAM_REPLY_STATE',JSON.stringify({found:s.found,checked:s.checked,failed:s.failed,replyPresent:s.replyPresent}));
+          console.log('ADAM_REPLY_STATE',JSON.stringify({found:s.found,checked:s.checked,failed:s.failed,replyPresent:s.replyPresent,changed:s.changed,unclassified:s.unclassified}));
           assert(s.found&&s.checked>0&&s.failed===0,'Reply check incomplete');
           JS
