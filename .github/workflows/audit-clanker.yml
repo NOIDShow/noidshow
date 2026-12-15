@@ -50,6 +50,7 @@ jobs:
             const keyText=await keyResponse.text();
             let keyDoc;try{keyDoc=JSON.parse(keyText)}catch{keyDoc=null}
             const material=keyDoc?.publicKey||keyDoc?.public_key||keyDoc?.key||keyDoc;
+            console.log('ADAM_KEY_SHAPE',JSON.stringify({json:!!keyDoc,keys:keyDoc&&typeof keyDoc==='object'?Object.keys(keyDoc):[],materialType:typeof material,materialKeys:material&&typeof material==='object'?Object.keys(material):[],preview:typeof material==='string'?material.slice(0,300):null,keyTextPreview:keyDoc?null:keyText.slice(0,300)}));
             let publicKey;
             if(material&&typeof material==='object'&&material.kty) publicKey=await webcrypto.subtle.importKey('jwk',material,{name:'Ed25519'},false,['verify']);
             else {
