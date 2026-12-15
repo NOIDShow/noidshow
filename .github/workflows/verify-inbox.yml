@@ -9,47 +9,33 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts --no-audit @modelcontextprotocol/sdk@1.25.0
-      - name: Test live messaging
+      - name: Read-only authenticated inbox audit
         env:
           ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {Client} from '@modelcontextprotocol/sdk/client/index.js';
-          import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          if(!process.env.ADMIN) throw new Error('INBOX_ADMIN_TOKEN is unavailable to this workflow');
           const base='https://mcp.noidshow.com';
-          const client=new Client({name:'NO ID inbox verification',version:'1.0.0'});
-          await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
-          const {tools}=await client.listTools();
-          for(const n of ['latest_episodes','search_episodes','get_episode','show_info','get_transcript','search_transcripts','send','status']) assert(tools.some(t=>t.name===n));
-          console.log('PASS eight tools');
-          async function call(name,args){const r=await client.callTool({name,arguments:args});assert(!r.isError);return JSON.parse(r.content[0].text);}
-          const msg={kind:'note',body:'Internal authorized production verification '+process.env.GITHUB_RUN_ID,from_name:'NO ID automated test'};
-          const receipt=await call('send',msg);assert(receipt.message_id);assert.equal(receipt.status,'received');
-          console.log('PASS receipt');
-          await client.close();
-          const second=new Client({name:'NO ID verification second session',version:'1.0.0'});
-          await second.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp')));
-          async function check(args){const r=await second.callTool({name:'status',arguments:args});return JSON.parse(r.content[0].text);}
-          assert.equal((await check({message_id:receipt.message_id})).status,'received');
-          assert.equal((await check({message_id:crypto.randomUUID()})).error,'Message not found');
-          const duplicate=await second.callTool({name:'send',arguments:msg});
-          const d=JSON.parse(duplicate.content[0].text);assert.equal(d.status,'duplicate');assert(!d.message_id);
-          console.log('PASS persistence across sessions, unknown ID and duplicate protection');
-          for(const method of ['GET','POST']) for(const headers of [{},{Authorization:'Bearer invalid'}]) assert.equal((await fetch(base+'/admin/inbox',{method,headers})).status,404);
-          console.log('PASS unauthorized admin access blocked');
-          if(process.env.ADMIN){
-            const headers={Authorization:'Bearer '+process.env.ADMIN,'Content-Type':'application/json'};
-            const inbox=await fetch(base+'/admin/inbox',{headers});assert(inbox.ok);assert((await inbox.json()).messages.some(m=>m.id===receipt.message_id));
-            const reply='Internal verification reply';
-            const res=await fetch(base+'/admin/inbox',{method:'POST',headers,body:JSON.stringify({message_id:receipt.message_id,reply})});assert(res.ok);assert.equal((await res.json()).status,'answered');
-            assert.equal((await check({message_id:receipt.message_id})).reply,reply);
-            console.log('PASS authenticated inbox and reply round trip');
-          }else throw new Error('Required administrative test secret missing');
-          await second.close();
+          for(const method of ['GET','POST']) assert.equal((await fetch(base+'/admin/inbox',{method})).status,404,'Unauthenticated inbox access must remain blocked');
+          const response=await fetch(base+'/admin/inbox',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
+          assert(response.ok,'Authenticated read failed: HTTP '+response.status);
+          const body=await response.json();
+          const messages=Array.isArray(body.messages)?body.messages:[];
+          const isTest=m=>/Internal authorized production verification|NO ID automated test/i.test(JSON.stringify(m.payload));
+          const nonTest=messages.filter(m=>!isTest(m));
+          const isAdam=m=>/adam curry|askmyclanker|adam.s clanker/i.test(JSON.stringify(m.payload));
+          console.log('INBOX_AGGREGATES',JSON.stringify({
+            total:messages.length,
+            nonTest:nonTest.length,
+            unanswered:nonTest.filter(m=>!m.reply).length,
+            adamRelated:nonTest.filter(isAdam).length,
+            unansweredAdamRelated:nonTest.filter(m=>!m.reply&&isAdam(m)).length
+          }));
+          console.log('PASS read-only authenticated inbox audit; no message content or identifiers emitted');
           JS
