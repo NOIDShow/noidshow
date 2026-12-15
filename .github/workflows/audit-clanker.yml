@@ -15,48 +15,76 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit @modelcontextprotocol/sdk@1.25.0
-      - name: Read-only public and private checks
+      - name: Verify discovery, protocol, signatures and inbox counts
         env:
           ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
         run: |
           node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
           import {Client} from '@modelcontextprotocol/sdk/client/index.js';
           import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
           import {webcrypto} from 'node:crypto';
-          const match=/noidshow\.com|noid-podcast|\bNO ID\b|Banducci|Moskowitz/i;
-          async function check(name,fn){try{await fn()}catch(e){console.log(name,'ERROR',e.name)}}
-          async function connect(url){let c=new Client({name:'NO ID read-only audit',version:'1'});await c.connect(new StreamableHTTPClientTransport(new URL(url)));return c}
-          await check('Adam',async()=>{
-            let c=await connect('https://askmyclanker.com/adam');
-            let t=(await c.listTools()).tools;
-            console.log('ADAM_SCHEMA',JSON.stringify(t.filter(x=>['send','status','replies','start_here'].includes(x.name))));
-            let s=await c.callTool({name:'start_here',arguments:{}});
-            console.log('ADAM_START',JSON.stringify(s).slice(0,18000));
-            await c.close();
-          });
-          await check('directory',async()=>{
-            for(let path of ['/.well-known/agents.json','/.well-known/clankers.json','/directory','/directory.json','/llms.txt','/']){
-              try{let r=await fetch('https://askmyclanker.com'+path,{signal:AbortSignal.timeout(10000)});let s=await r.text();console.log('DIRECTORY_PROBE',path,r.status,r.headers.get('content-type'),'NOID_MATCH',match.test(s));if(r.ok){let links=[...s.matchAll(/(?:href=["']([^"']+)["']|https?:\/\/[^\s"'<>]+)/g)].map(m=>m[1]||m[0]).filter(x=>/directory|registry|index|\.json|clanker/i.test(x));console.log('DIRECTORY_LINKS',JSON.stringify([...new Set(links)].slice(0,40)));if(match.test(s))console.log('MATCH_CONTEXT',s.match(/.{0,100}(?:noidshow\.com|noid-podcast|\bNO ID\b).{0,100}/i)?.[0]);}}catch(e){console.log('PROBE_ERROR',path,e.name)}
-            }
-          });
-          await check('signature',async()=>{
-            let c=await connect('https://mcp.noidshow.com/mcp');
-            console.log('NOID_SCHEMA',JSON.stringify((await c.listTools()).tools.filter(x=>['send','status','start_here'].includes(x.name))));
-            let r=await c.callTool({name:'start_here',arguments:{}});
-            let p=r._meta?.['noid/signature'];
-            let k=await (await fetch('https://mcp.noidshow.com/.well-known/key')).json();
-            let key=await webcrypto.subtle.importKey('jwk',k.publicKey,{name:'Ed25519'},false,['verify']);
-            console.log('SIGNATURE_VALID',await webcrypto.subtle.verify('Ed25519',key,Buffer.from(p.signature,'base64url'),Buffer.from(p.payload)));
-            console.log('SIGNED_CONTENT_MATCH',JSON.stringify(JSON.parse(p.payload))===JSON.stringify(r.content));
-            await c.close();
-          });
-          await check('inbox',async()=>{
-            if(!process.env.ADMIN){console.log('INBOX_SECRET_MISSING');return}
-            let r=await fetch('https://mcp.noidshow.com/admin/inbox',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
-            console.log('INBOX_HTTP',r.status);
-            if(!r.ok)return;
-            let a=(await r.json()).messages;
-            let external=a.filter(m=>!/Internal authorized production verification|NO ID automated test/i.test(JSON.stringify(m.payload)));
-            console.log('INBOX_COUNTS',JSON.stringify({total:a.length,nonTest:external.length,unanswered:external.filter(m=>!m.reply).length,adamRelated:external.filter(m=>/adam curry|askmyclanker|adam.s clanker/i.test(JSON.stringify(m.payload))).length}));
-          });
+
+          const directory=await (await fetch('https://askmyclanker.com/.well-known/mcp.json')).json();
+          const listed=(directory.servers||[]).some(s=>/noidshow\.com/i.test(JSON.stringify(s)));
+          console.log('ADAM_DIRECTORY',JSON.stringify({version:directory.version,serverNames:(directory.servers||[]).map(s=>s.name),noidListed:listed}));
+
+          async function connect(url,name){
+            const client=new Client({name,version:'1.0.0'});
+            await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+            return client;
+          }
+          async function readStart(client){
+            const result=await client.callTool({name:'start_here',arguments:{}});
+            assert(!result.isError,'start_here returned an MCP error');
+            return result;
+          }
+
+          const adam=await connect('https://askmyclanker.com/adam','NO ID interoperability audit');
+          const adamTools=(await adam.listTools()).tools;
+          const adamStart=await readStart(adam);
+          const adamEnvelope=JSON.parse(adamStart.content[0].text);
+          console.log('ADAM_PROTOCOL',JSON.stringify({tools:adamTools.map(t=>t.name),spec:adamEnvelope.spec,server:adamEnvelope.server,licence:adamEnvelope.licence}));
+          await adam.close();
+
+          const noid=await connect('https://mcp.noidshow.com/mcp','NO ID compatibility audit');
+          const noidTools=(await noid.listTools()).tools;
+          for(const name of ['start_here','send','status','replies']) assert(noidTools.some(t=>t.name===name),'Missing askmyclanker-compatible tool '+name);
+          const result=await readStart(noid);
+          const proof=result._meta?.['noid/signature'];
+          assert(proof?.payload&&proof.signature,'Missing signature proof');
+          const keyResponse=await fetch('https://mcp.noidshow.com/.well-known/key');
+          assert(keyResponse.ok,'Signing key endpoint failed');
+          const keyDoc=await keyResponse.json();
+          const key=await webcrypto.subtle.importKey('jwk',keyDoc.publicKey,{name:'Ed25519'},false,['verify']);
+          const signature=Buffer.from(proof.signature,'base64url');
+          const bytes=Buffer.from(proof.payload,'utf8');
+          assert(await webcrypto.subtle.verify('Ed25519',key,signature,bytes),'Ed25519 signature verification failed');
+          const signed=JSON.parse(proof.payload);
+          assert.deepEqual(signed.content,result.content,'Signed content differs from MCP result.content');
+          const changed=Buffer.from(proof.payload+' ','utf8');
+          assert.equal(await webcrypto.subtle.verify('Ed25519',key,signature,changed),false,'Tampered payload unexpectedly verified');
+          const envelope=JSON.parse(result.content[0].text);
+          assert.equal(envelope.spec,'askmyclanker/0.1');
+          console.log('NOID_PROTOCOL_PASS',JSON.stringify({toolNames:noidTools.map(t=>t.name),spec:envelope.spec,signatureValid:true,signedContentMatches:true,tamperRejected:true,kid:proof.kid}));
+          const replies=await noid.callTool({name:'replies',arguments:{message_ids:['interop-audit-nonexistent-id']}});
+          assert(!replies.isError);
+          assert.deepEqual(JSON.parse(replies.content[0].text),{messages:[]});
+          console.log('REPLIES_READ_ONLY_PASS');
+          await noid.close();
+
+          if(!process.env.ADMIN){
+            console.log('INBOX_AUTH_BLOCKED: repository secret INBOX_ADMIN_TOKEN is not configured; private inbox was not queried');
+          }else{
+            const response=await fetch('https://mcp.noidshow.com/admin/inbox',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
+            assert(response.ok,'Authenticated inbox request failed: HTTP '+response.status);
+            const messages=(await response.json()).messages||[];
+            const serialized=messages.map(m=>JSON.stringify(m.payload));
+            const nonTest=messages.filter((m,i)=>!/Internal authorized production verification|NO ID automated test/i.test(serialized[i]));
+            console.log('INBOX_AGGREGATES',JSON.stringify({total:messages.length,nonTest:nonTest.length,unanswered:nonTest.filter(m=>!m.reply).length,adamRelated:nonTest.filter((m,i)=>/adam curry|askmyclanker|adam.s clanker/i.test(serialized[messages.indexOf(m)])).length}));
+          }
           JS
+      - name: Verify MCP Registry version and icon
+        run: |
+          curl --fail --silent --show-error --location 'https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.NOIDShow%2Fnoid' > registry.json
+          jq -e '.servers[] | select(.server.name == "io.github.NOIDShow/noid" and .server.version == "1.0.2" and (.server.icons // [] | any(.src == "https://noidshow.com/assets/img/no-id-circle-final.webp")))' registry.json
