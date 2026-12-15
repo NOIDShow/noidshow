@@ -2,29 +2,9 @@
   "name": "noid-mcp",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "routes": [
-    {
-      "pattern": "mcp.noidshow.com",
-      "custom_domain": true
-    }
-  ],
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "INBOX",
-        "class_name": "Inbox"
-      }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "inbox-v1",
-      "new_sqlite_classes": [
-        "Inbox"
-      ]
-    }
-  ]
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{"pattern":"mcp.noidshow.com","custom_domain":true}],
+  "triggers": {"crons": ["17 */6 * * *"]},
+  "durable_objects": {"bindings":[{"name":"INBOX","class_name":"Inbox"}]},
+  "migrations": [{"tag":"inbox-v1","new_sqlite_classes":["Inbox"]}]
 }

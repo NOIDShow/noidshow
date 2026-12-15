@@ -2,6 +2,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
+import {checkDirectory} from "./directory.js";
+import {signatureDocumentation,signatureVerifierSource} from "./signature-doc.js";
+import {browseCatalog,collectionInfo,catalogItem,paginateWords,collectionId} from "./catalog.js";
+import {identityStore,authenticatedArgs,redeemIdentity,verifyIdentity} from "./clanker-identity.js";
 import { connectClanker } from "./clanker-client.js";
 import { validateSendArguments, extractToolData, findString } from "./clanker-outbox.js";
 const feed="https://media.rss.com/noid/feed.xml";
@@ -55,7 +59,17 @@ function server(env,request){
    const proof=await response.json();
    return {...result,_meta:{...result._meta,"noid/signature":{...proof,payload}}};
  });
- s.registerTool("start_here",{description:"Start here: discover NO ID, available tools, access conditions, licensing and how to contact the hosts.",inputSchema:{},annotations:{readOnlyHint:true}},async()=>output({spec:"askmyclanker/0.1",server:"https://mcp.noidshow.com/mcp",who:{name:"NO ID",hosts:["Paul Banducci","Scott Moskowitz"],website:site},access:"Public, no authentication required; voluntary Value-4-Value support.",tools:{latest_episodes:"Recent episodes",search_episodes:"Search notes",get_episode:"Episode details and audio",get_transcript:"Published transcript segments when available",search_transcripts:"Search published transcripts",show_info:"Show information",send:"Send a message for human review only with user permission",status:"Retrieve receipt or reply using private message ID",replies:"Retrieve human replies for private receipt IDs"},talk_back:{tool:"send",receipt:"Save the message_id returned by send.",status:"Poll status(message_id) for receipt or reply.",replies:"Call replies(message_ids) to retrieve answers; only IDs already held by the caller are accepted.",outbound:"No automatic outbound delivery is implemented."},licence,verification:{algorithm:"Ed25519",key:issuer+"/.well-known/key",format:"Verify UTF-8 bytes of the exact payload string in result._meta['noid/signature']; signature is base64url. The signed payload content is the returned result.content array."}}));
+ s.registerTool("start_here",{description:"Start here: discover NO ID, available tools, access conditions, licensing and how to contact the hosts.",inputSchema:{},annotations:{readOnlyHint:true}},async()=>output({spec:"askmyclanker/0.1",server:"https://mcp.noidshow.com/mcp",who:{name:"NO ID",hosts:["Paul Banducci","Scott Moskowitz"],website:site},access:"Public, no authentication required; voluntary Value-4-Value support.",tools:{catalog:"Browse episode metadata",collections:"List podcast collections",get_item:"Retrieve an episode or transcript by item_id",latest_episodes:"Recent episodes",search_episodes:"Search notes",get_episode:"Episode details and audio",get_transcript:"Published transcript segments when available",search_transcripts:"Search published transcripts",show_info:"Show information",send:"Send a message for human review only with user permission",status:"Retrieve receipt or reply using private message ID",replies:"Retrieve human replies for private receipt IDs"},talk_back:{tool:"send",receipt:"Save the message_id returned by send.",status:"Poll status(message_id) for receipt or reply.",replies:"Call replies(message_ids) to retrieve answers; only IDs already held by the caller are accepted.",outbound:"No automatic outbound delivery is implemented."},licence,verification:{algorithm:"Ed25519",key:issuer+"/.well-known/key",format:"Verify UTF-8 bytes of the exact payload string in result._meta['noid/signature']; signature is base64url. The signed payload content is the returned result.content array."}}));
+ const nullableString=()=>z.string().nullable().optional();
+ s.registerTool("catalog",{description:"Browse NO ID episode metadata, newest first. Use next_cursor to continue.",inputSchema:{kinds:z.array(z.string()).nullable().optional(),types:z.array(z.string()).nullable().optional(),collection:nullableString(),since:nullableString(),cursor:nullableString(),limit:z.number().int().min(1).max(100).default(30),key:nullableString()},annotations:{readOnlyHint:true}},async(args)=>output(browseCatalog(await episodes(),args)));
+ s.registerTool("collections",{description:"List the podcast collection and its episode count.",inputSchema:{key:nullableString()},annotations:{readOnlyHint:true}},async()=>output(collectionInfo(await episodes())));
+ s.registerTool("get_item",{description:"Retrieve an episode by item_id. Parts are summary, outline, text or transcript. Continue with next_cursor.",inputSchema:{item_id:z.string().min(1).max(1000),part:z.enum(["summary","outline","text","transcript"]).default("summary"),cursor:nullableString(),key:nullableString()},annotations:{readOnlyHint:true}},async({item_id,part,cursor})=>{
+  const e=(await episodes()).find(x=>[x.id,x.url].includes(item_id));if(!e)return output({error:"Item not found"});
+  if(part==="summary")return output(catalogItem(e));
+  const t=await transcript(e);if(!t)return output({item_id:e.id,available:false,message:"No supported publisher transcript available"});
+  if(part==="outline")return output({item_id:e.id,url:e.url,anchors:t.segments.filter(x=>x.start!=null).map(x=>({start:x.start,preview:x.text.slice(0,100)}))});
+  return output({item_id:e.id,url:e.url,source:t.source,...paginateWords(t.segments.map(x=>x.text).join(" "),cursor)});
+ });
  s.registerTool("latest_episodes",{description:"List latest NO ID episodes with links and show notes.",inputSchema:{limit:z.number().int().min(1).max(20).default(5).describe("Number of most recent episodes to return, from 1 to 20; defaults to 5.")},annotations:{readOnlyHint:true}},async({limit})=>output((await episodes()).slice(0,limit)));
  s.registerTool("search_episodes",{description:"Search published episode titles and show notes, including chapter timestamps. Not full transcript search.",inputSchema:{query:z.string().trim().min(1).max(200).describe("Topic, person, organization or keywords to find in episode titles and show notes; case-insensitive whitespace-separated terms, not a verbatim transcript search."),limit:z.number().int().min(1).max(20).default(8).describe("Maximum number of relevance-ranked matching episodes, from 1 to 20; defaults to 8.")},annotations:{readOnlyHint:true}},async({query,limit})=>{
  const terms=query.toLowerCase().split(/\s+/);
@@ -88,8 +102,19 @@ function server(env,request){
  return s;
 }
 function constantTimeBearer(value,token){return value==="Bearer "+token}
-export default {async fetch(request,env){
+export default {
+ async scheduled(controller,env,ctx){
+  ctx.waitUntil((async()=>{
+   const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+   let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
+   catch{result={checked_at:new Date().toISOString(),ok:false}}
+   await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
+  })());
+ },
+ async fetch(request,env){
  const u=new URL(request.url);
+ if(u.pathname==="/docs/signatures"&&request.method==="GET")return new Response(signatureDocumentation,{headers:{"Content-Type":"text/markdown; charset=utf-8"}});
+ if(u.pathname==="/docs/signature-verify.js"&&request.method==="GET")return new Response(signatureVerifierSource,{headers:{"Content-Type":"text/javascript; charset=utf-8"}});
  if(u.pathname==="/")return Response.json({name:"NO ID MCP",endpoint:"/mcp",version:"0.1.0"});
  if(u.pathname==="/.well-known/key"){
  if(request.method!=="GET")return new Response("Method not allowed",{status:405});
@@ -109,6 +134,28 @@ export default {async fetch(request,env){
  const rows=(await response.json()).messages||[];
  return Response.json({messages:rows.map(m=>({id:m.id,target:m.target,created_at:new Date(m.created).toISOString(),status:m.status,arguments:JSON.parse(m.arguments),receipt_id:m.receipt_id||null,remote_status:m.remote_status||null,reply:m.reply||null,error:m.error||null}))},{headers:{"Cache-Control":"no-store"}});
  }
+ if(u.pathname==="/admin/directory"&&request.method==="GET"){
+  return env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/directory/check");
+ }
+ if(u.pathname==="/admin/identity"){
+ const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+ if(request.method==="GET"){
+  const x=await identityStore(inbox,"get",{target:"adam"});
+  return Response.json({paired:!!x.key,verified:!!x.verified,state:x.state||"unpaired",hasSenderToken:!!x.sender_token},{headers:{"Cache-Control":"no-store"}});
+ }
+ if(request.method!=="POST")return new Response("Method not allowed",{status:405});
+ let action;try{action=(await request.json()).action}catch{return Response.json({error:"Invalid request"},{status:400})}
+ try{
+  if(action==="pair")return Response.json(await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID"),{headers:{"Cache-Control":"no-store"}});
+  if(action==="verify"){
+   const identity=await identityStore(inbox,"get",{target:"adam"});
+   const person_id=await verifyIdentity(connectClanker,"adam",identity);
+   await identityStore(inbox,"save",{target:"adam",person_id,verified:true});
+   return Response.json({paired:true,verified:true},{headers:{"Cache-Control":"no-store"}});
+  }
+  return Response.json({error:"Unsupported action"},{status:400});
+ }catch{return Response.json({error:"Identity operation unavailable or requires review. Check server-side pairing state."},{status:409,headers:{"Cache-Control":"no-store"}})}
+ }
  if(u.pathname==="/admin/outbound"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
  const raw=await request.text();if(raw.length>24000)return Response.json({error:"Request too large"},{status:413});
@@ -120,13 +167,16 @@ export default {async fetch(request,env){
  try{
  connection=await connectClanker(body.target);
  const sendTool=connection.tools.find(t=>t.name==="send");
+ if(body.arguments?.key!=null||body.arguments?.sender_token!=null)throw Error("Credentials must be managed server-side");
  const args=validateSendArguments(sendTool,body.arguments);
- const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.target+"\n"+JSON.stringify(args)))),x=>x.toString(16).padStart(2,"0")).join("");
  const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+ const identity=await identityStore(inbox,"get",{target:body.target});
+
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.target+"\n"+JSON.stringify(args)))),x=>x.toString(16).padStart(2,"0")).join("");
  const created=await (await inbox.fetch("https://internal/outbox/create",{method:"POST",body:JSON.stringify({idempotency_key:body.idempotencyKey,fingerprint:digest,target:body.target,arguments:args})})).json();
  if(!created.created){const m=created.message;return Response.json({ok:true,duplicate:true,outbox:{id:m.id,status:m.status,receipt_id:m.receipt_id||null}} ,{headers:{"Cache-Control":"no-store"}})}
  let toolResult;
- try{toolResult=await connection.callTool("send",args)}
+ try{toolResult=await connection.callTool("send",authenticatedArgs(args,identity,{sender:true}))}
  catch(error){
  await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:"uncertain",error:"Remote outcome unknown; automatic retry is disabled."})});
  return Response.json({ok:false,outcome:"uncertain",outbox:{id:created.message.id,status:"uncertain"},error:"The remote call ended without a confirmed receipt. Do not resend automatically."},{status:502,headers:{"Cache-Control":"no-store"}})
@@ -138,11 +188,13 @@ export default {async fetch(request,env){
  const data=extractToolData(toolResult),receipt=findString(data,["message_id","messageId","receipt_id","receipt"]);
  
  const remoteStatus=findString(data,["status"]);
+ const senderToken=findString(data,["sender_token"]);
+ if(senderToken)await identityStore(inbox,"save",{target:body.target,sender_token:senderToken});
  const state=receipt?"sent":"uncertain";
  await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:state,receipt_id:receipt,remote_status:remoteStatus,error:receipt?null:"Remote response did not include a receipt ID."})});
  connection.close();
  return Response.json({ok:!!receipt,outbox:{id:created.message.id,status:state,receipt_id:receipt||null,remote_status:remoteStatus||null},error:receipt?null:"Remote response did not include a receipt ID; do not resend automatically."},{status:receipt?200:502,headers:{"Cache-Control":"no-store"}});
- }catch(error){connection?.close();return Response.json({error:String(error?.message||"Outbound request failed").slice(0,200)},{status:400,headers:{"Cache-Control":"no-store"}})}
+ }catch(error){connection?.close();return Response.json({error:"Outbound request failed"},{status:400,headers:{"Cache-Control":"no-store"}})}
  }
  if(u.pathname==="/admin/outbox/recheck"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
@@ -157,11 +209,12 @@ export default {async fetch(request,env){
   let c;
   try{
    c=await connectClanker(item.target);
+   const identity=await identityStore(inbox,"get",{target:item.target});
    const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
    let data={};
-   if(statusTool)data=extractToolData(await c.callTool("status",{message_id:item.receipt_id}));
+   if(statusTool)data=extractToolData(await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity)));
    let reply=findString(data,["reply","answer","response"]);
-   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",{message_ids:[item.receipt_id]}));reply=findString(r,["reply","answer","response"])}
+   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity)));reply=findString(r,["reply","answer","response"])}
    const remoteStatus=findString(data,["status"]);
    await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:reply?"answered":remoteStatus||item.status,remote_status:remoteStatus,reply:reply||null,error:null})});
    checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null});
@@ -185,7 +238,7 @@ export default {async fetch(request,env){
  return transport.handleRequest(request);
 }};
 export class Inbox {
- constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT)");}
+ constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT)");}
  async keys(){
  return this.ctx.blockConcurrencyWhile(async()=>{
  let stored=await this.ctx.storage.get("signing-key-v1");
@@ -200,6 +253,35 @@ export class Inbox {
  async fetch(request){
  const path=new URL(request.url).pathname, now=Date.now();
  const json=x=>Response.json(x,{headers:{"Cache-Control":"no-store"}});
+ if(path==="/directory/check"){
+  if(request.method==="GET")return json(await this.ctx.storage.get("directory-check")||{ok:false,checked_at:null});
+  if(request.method==="POST"){
+   let value;try{value=await request.json()}catch{return json({error:"Invalid JSON"})}
+   await this.ctx.storage.put("directory-check",value);return json({ok:true});
+  }
+ }
+ if(path.startsWith("/identity/")&&request.method==="POST"){
+ let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
+ if(!["adam","robert"].includes(a.target))return json({error:"Invalid target"});
+ const target=a.target, action=path.slice("/identity/".length);
+ if(action==="get")return json(this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0]||{});
+ if(action==="claim"){
+  const row=this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0];
+  if(row?.key||row?.state==="pairing"||row?.state==="uncertain")return json({claimed:false});
+  this.sql.exec("INSERT INTO clanker_identities(target,state) VALUES (?,?) ON CONFLICT(target) DO UPDATE SET state=excluded.state",target,"pairing");
+  return json({claimed:true});
+ }
+ if(action==="uncertain"){
+  this.sql.exec("UPDATE clanker_identities SET state='uncertain' WHERE target=?",target);return json({ok:true});
+ }
+ if(action==="save"){
+  const valid=x=>typeof x==="string"&&x.length>0&&x.length<=2000?x:null;
+  const key=valid(a.key),person=valid(a.person_id),token=valid(a.sender_token);
+  this.sql.exec("INSERT INTO clanker_identities(target,state,key,person_id,sender_token,verified) VALUES (?,?,?,?,?,?) ON CONFLICT(target) DO UPDATE SET state=CASE WHEN excluded.key IS NOT NULL OR excluded.verified=1 THEN 'paired' ELSE clanker_identities.state END,key=COALESCE(excluded.key,clanker_identities.key),person_id=COALESCE(excluded.person_id,clanker_identities.person_id),sender_token=COALESCE(excluded.sender_token,clanker_identities.sender_token),verified=MAX(excluded.verified,clanker_identities.verified)",target,key||a.verified?"paired":"unpaired",key,person,token,a.verified?1:0);
+  return json({ok:true});
+ }
+ return json({error:"Invalid action"});
+ }
  if(path==="/key"&&request.method==="GET"){
  const {publicKey}=await this.keys();
  return Response.json({issuer,algorithm:"Ed25519",kid:"noid-signing-v1",publicKey},{headers:{"Cache-Control":"public, max-age=300"}});

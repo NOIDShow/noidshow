@@ -175,3 +175,21 @@ jobs:
           await client.close();
           console.log('PASS: health, MCP handshake, six tools, RSS and audio');
           JS
+
+      - name: Verify live generic catalog and signature binding
+        run: node tests/live-catalog.mjs
+      - name: Check private identity and directory endpoints
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          assert(process.env.ADMIN,'Admin token unavailable');
+          const headers={Authorization:'Bearer '+process.env.ADMIN};
+          const identity=await fetch('https://mcp.noidshow.com/admin/identity',{headers});
+          assert.equal(identity.status,200);
+          const state=await identity.json();
+          console.log('IDENTITY_STATE',JSON.stringify({paired:state.paired,verified:state.verified}));
+          const directory=await fetch('https://mcp.noidshow.com/admin/directory',{headers});
+          assert.equal(directory.status,200);
+          JS
