@@ -1,0 +1,34 @@
+name: Compare Robert Clanker
+on:
+  push:
+    branches: [noid-mcp]
+    paths: ['.github/workflows/compare-robert.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit @modelcontextprotocol/sdk@1.25.0
+      - run: |
+          node --input-type=module <<'JS'
+          import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+          import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+          for(const [name,url,key] of [['Robert','https://roberts-clanker.robvc1975.workers.dev/robert','https://roberts-clanker.robvc1975.workers.dev/robert/.well-known/key'],['NOID','https://mcp.noidshow.com/mcp','https://mcp.noidshow.com/.well-known/key']]){
+            try{
+              const c=new Client({name:'Read-only interoperability audit',version:'1.0.0'});
+              await c.connect(new StreamableHTTPClientTransport(new URL(url)));
+              console.log(name,'SERVER',JSON.stringify(c.getServerVersion()));
+              const t=(await c.listTools()).tools;
+              console.log(name,'TOOLS',JSON.stringify(t));
+              for(const tool of ['start_here','terms'])if(t.some(x=>x.name===tool))console.log(name,tool,JSON.stringify(await c.callTool({name:tool,arguments:{}})));
+              const k=await fetch(key);console.log(name,'KEY',k.status,await k.text());
+              await c.close();
+            }catch(e){console.log(name,'ERROR',String(e))}
+          }
+          JS
