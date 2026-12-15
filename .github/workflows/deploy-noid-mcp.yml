@@ -75,6 +75,16 @@ jobs:
               }));
             }
           }
+          const hq=await fetch('https://producers.noidshow.com/api/clanker/connect',{method:'POST',headers,body:JSON.stringify({target:'adam'})});
+          const hqText=await hq.text();
+          let hqResult;try{hqResult=JSON.parse(hqText)}catch{hqResult={error:hqText.slice(0,160)}}
+          assert.equal(hq.status,200,'Production Producers HQ proxy failed: HTTP '+hq.status+' '+hqResult.error);
+          assert.equal(hqResult.ok,true);
+          assert(hqResult.tools.some(tool=>tool.name==='start_here'));
+          console.log('PRODUCERS_HQ_LIVE_PROXY_PASS',JSON.stringify({
+            target:hqResult.target,protocolVersion:hqResult.protocolVersion,
+            serverInfo:hqResult.serverInfo,tools:hqResult.tools.map(tool=>tool.name)
+          }));
           JS
 
       - name: Install FFmpeg
