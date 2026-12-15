@@ -1,3 +1,4 @@
+import {pairingCandidates} from "./pairing-recovery.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { XMLParser } from "fast-xml-parser";
@@ -146,6 +147,16 @@ export default {
  if(request.method!=="POST")return new Response("Method not allowed",{status:405});
  let action;try{action=(await request.json()).action}catch{return Response.json({error:"Invalid request"},{status:400})}
  try{
+  if(action==="check-recovery"){
+   const r=await inbox.fetch("https://internal/identity/recovery",{method:"POST",body:JSON.stringify({target:"adam"})}).then(r=>r.json());
+   return Response.json({found:!!r.candidate,ambiguous:!!r.ambiguous},{headers:{"Cache-Control":"no-store"}});
+  }
+  if(action==="recover-pair"){
+   const result=await inbox.fetch("https://internal/identity/recovery",{method:"POST",body:JSON.stringify({target:"adam"})}).then(r=>r.json());
+   if(!result.candidate)return Response.json({found:false,ambiguous:!!result.ambiguous},{headers:{"Cache-Control":"no-store"}});
+   const state=await redeemIdentity(connectClanker,inbox,"adam",result.candidate,"NO ID");
+   return Response.json({found:true,...state},{headers:{"Cache-Control":"no-store"}});
+  }
   if(action==="pair")return Response.json(await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID"),{headers:{"Cache-Control":"no-store"}});
   if(action==="verify"){
    const identity=await identityStore(inbox,"get",{target:"adam"});
@@ -264,6 +275,12 @@ export class Inbox {
  let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
  if(!["adam","robert"].includes(a.target))return json({error:"Invalid target"});
  const target=a.target, action=path.slice("/identity/".length);
+ if(action==="recovery"){
+  if(target!=="adam")return json({});
+  const rows=this.sql.exec("SELECT reply FROM outbound_messages WHERE target=? AND reply IS NOT NULL ORDER BY created DESC LIMIT 100",target).toArray();
+  const candidates=pairingCandidates(rows.map(r=>r.reply));
+  return json(candidates.length===1?{candidate:candidates[0]}:{ambiguous:candidates.length>1});
+ }
  if(action==="get")return json(this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0]||{});
  if(action==="claim"){
   const row=this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0];

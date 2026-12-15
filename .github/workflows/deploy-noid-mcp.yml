@@ -190,6 +190,10 @@ jobs:
           assert.equal(identity.status,200);
           const state=await identity.json();
           console.log('IDENTITY_STATE',JSON.stringify({paired:state.paired,verified:state.verified}));
+          const recovery=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-recovery'})});
+          assert.equal(recovery.status,200);
+          const found=await recovery.json();
+          console.log('PAIRING_RECOVERY',JSON.stringify({found:found.found,ambiguous:found.ambiguous}));
           const directory=await fetch('https://mcp.noidshow.com/admin/directory',{headers});
           assert.equal(directory.status,200);
           JS
