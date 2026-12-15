@@ -197,3 +197,28 @@ jobs:
           const directory=await fetch('https://mcp.noidshow.com/admin/directory',{headers});
           assert.equal(directory.status,200);
           JS
+
+      - name: Verify live identity console and directory
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          assert(process.env.ADMIN,'Admin token unavailable');
+          const headers={Authorization:'Bearer '+process.env.ADMIN};
+          const base='https://producers.noidshow.com/api/clanker';
+          let identity;
+          for(let i=0;i<18;i++){
+            const r=await fetch(base+'/identity',{headers});
+            if(r.ok){identity=await r.json();break}
+            if(i<17)await new Promise(resolve=>setTimeout(resolve,5000));
+          }
+          assert(identity&&typeof identity.paired==='boolean','Live HQ identity route unavailable');
+          const denied=await fetch(base+'/identity');
+          assert.equal(denied.status,401,'Unauthenticated identity access must be rejected');
+          const directory=await fetch(base+'/directory',{headers});
+          assert.equal(directory.status,200,'Live directory route unavailable');
+          const d=await directory.json();
+          assert(d.ok===true,'Authoritative directory check failed');
+          console.log('LIVE_IDENTITY_CONSOLE',JSON.stringify({paired:identity.paired,verified:identity.verified,pairCodeConfigured:identity.pairCodeConfigured,listed:d.listed,checked_at:d.checked_at}));
+          JS
