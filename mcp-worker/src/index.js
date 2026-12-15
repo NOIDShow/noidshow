@@ -1,3 +1,4 @@
+import {directoryFailure} from "./directory.js";
 import {pairingCandidates} from "./pairing-recovery.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -108,7 +109,7 @@ export default {
   ctx.waitUntil((async()=>{
    const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
    let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
-   catch{result={checked_at:new Date().toISOString(),ok:false}}
+   catch(e){result={checked_at:new Date().toISOString(),ok:false,reason:directoryFailure(e)}}
    await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
   })());
  },
@@ -138,7 +139,7 @@ export default {
  if(u.pathname==="/admin/directory"&&request.method==="GET"){
   const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
   let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
-  catch{result={checked_at:new Date().toISOString(),ok:false}}
+  catch(e){result={checked_at:new Date().toISOString(),ok:false,reason:directoryFailure(e)}}
   await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
   return Response.json(result,{headers:{"Cache-Control":"no-store"}});
  }

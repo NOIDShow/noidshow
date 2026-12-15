@@ -219,6 +219,7 @@ jobs:
           const directory=await fetch(base+'/directory',{headers});
           assert.equal(directory.status,200,'Live directory route unavailable');
           const d=await directory.json();
+          console.log('DIRECTORY_DIAGNOSTIC',JSON.stringify({ok:d.ok,reason:d.reason,listed:d.listed}));
           assert(d.ok===true,'Authoritative directory check failed');
           console.log('LIVE_IDENTITY_CONSOLE',JSON.stringify({paired:identity.paired,verified:identity.verified,pairCodeConfigured:identity.pairCodeConfigured,listed:d.listed,checked_at:d.checked_at}));
           JS

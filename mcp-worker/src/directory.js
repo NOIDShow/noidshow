@@ -8,3 +8,12 @@ export async function checkDirectory(fetcher=fetch){
  if(!r.ok)throw Error("Directory HTTP "+r.status);
  return directoryContainsNoId(await r.json());
 }
+
+export function directoryFailure(error){
+ const m=/^Directory HTTP (\d{3})$/.exec(String(error?.message||""));
+ if(m)return "http_"+m[1];
+ if(error?.name==="SyntaxError")return "invalid_json";
+ if(error?.message==="Invalid directory document")return "invalid_document";
+ if(error?.name==="TimeoutError"||error?.name==="AbortError")return "timeout";
+ return "fetch_failed";
+}
