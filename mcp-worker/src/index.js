@@ -136,13 +136,17 @@ export default {
  return Response.json({messages:rows.map(m=>({id:m.id,target:m.target,created_at:new Date(m.created).toISOString(),status:m.status,arguments:JSON.parse(m.arguments),receipt_id:m.receipt_id||null,remote_status:m.remote_status||null,reply:m.reply||null,error:m.error||null}))},{headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname==="/admin/directory"&&request.method==="GET"){
-  return env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/directory/check");
+  const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+  let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
+  catch{result={checked_at:new Date().toISOString(),ok:false}}
+  await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
+  return Response.json(result,{headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname==="/admin/identity"){
  const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
  if(request.method==="GET"){
   const x=await identityStore(inbox,"get",{target:"adam"});
-  return Response.json({paired:!!x.key,verified:!!x.verified,state:x.state||"unpaired",hasSenderToken:!!x.sender_token},{headers:{"Cache-Control":"no-store"}});
+  return Response.json({paired:!!x.key,verified:!!x.verified,state:x.state||"unpaired",pairCodeConfigured:!!env.CLANKER_ADAM_PAIR_CODE,hasSenderToken:!!x.sender_token},{headers:{"Cache-Control":"no-store"}});
  }
  if(request.method!=="POST")return new Response("Method not allowed",{status:405});
  let action;try{action=(await request.json()).action}catch{return Response.json({error:"Invalid request"},{status:400})}
