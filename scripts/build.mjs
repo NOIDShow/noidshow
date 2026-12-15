@@ -213,7 +213,6 @@ const give = [
   .filter((g) => g[3])
   .map(([id, label, sub, url]) => `<a class="give__btn" href="${esc(url)}" ${ext}>${icon(id)}<span><b>${label}</b><small>${sub}</small></span>${icon('arrowUp', 'arrow')}</a>`)
   .join('') +
-  paypalQR +
   (site.donate.bitcoin
     ? `<div class="btc">
     <img src="/assets/img/bitcoin-qr.png" width="522" height="615" alt="Bitcoin QR code for NO ID donations" loading="lazy">
