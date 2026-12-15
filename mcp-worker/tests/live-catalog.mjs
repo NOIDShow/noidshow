@@ -14,6 +14,10 @@ try{
   assert(await verifyEnvelope(r,keys),"Signature failed: "+name);
   return JSON.parse(r.content[0].text);
  }
+ const sample=await client.callTool({name:"collections",arguments:{}});
+ assert(await verifyEnvelope(sample,keys),"Original signature failed");
+ const altered=structuredClone(sample);altered.content[0].text+=" tampered";
+ assert.equal(await verifyEnvelope(altered,keys),false,"Tampered content accepted");
  const collections=await call("collections");
  assert(collections.collections.length>0);
  const page=await call("catalog",{limit:1});

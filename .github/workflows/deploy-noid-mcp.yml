@@ -226,3 +226,8 @@ jobs:
 
       - name: Verify published registry version and branding
         run: node tests/live-registry.mjs
+
+      - name: Verify current remote identity schemas
+        env:
+          ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
+        run: node tests/live-remote-schemas.mjs

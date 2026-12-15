@@ -18,4 +18,4 @@ The Worker uses an authenticated outbox with idempotency and explicit approval f
 
 ## Signatures and branding
 
-See the [signature specification](/docs/signatures) and [reference verifier](/docs/signature-verify.js). Signatures retain the existing inline UTF-8 payload architecture. The registry manifest is `io.github.NOIDShow/noid` version 1.0.2 and references the permanent NO ID circle artwork. The deployment workflow independently checks the published registry entry and live image.
+See the [signature specification](https://mcp.noidshow.com/docs/signatures) and [reference verifier](https://mcp.noidshow.com/docs/signature-verify.js). Signatures retain the existing inline UTF-8 payload architecture. The registry manifest is `io.github.NOIDShow/noid` version 1.0.2 and references the permanent NO ID circle artwork. The deployment workflow independently checks the published registry entry and live image.
