@@ -1,38 +1,36 @@
-name: Inspect Ask My Clanker
+name: Inspect Clanker schemas
 on:
   push:
     branches: [noid-mcp]
     paths: ['.github/workflows/inspect-ask-my-clanker.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   inspect:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: mcp-worker
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --ignore-scripts
-        working-directory: mcp-worker
-      - name: Discover public MCP tools
-        working-directory: mcp-worker
+      - name: Read public tool schemas only
         run: |
           node --input-type=module <<'JS'
           import {Client} from '@modelcontextprotocol/sdk/client/index.js';
           import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-          const url='https://askmyclanker.com/adam';
-          const client=new Client({name:'noid-capability-inspector',version:'1.0.0'});
-          try {
-            await client.connect(new StreamableHTTPClientTransport(new URL(url)));
-            console.log('SERVER '+JSON.stringify(client.getServerVersion()));
-            console.log('CAPABILITIES '+JSON.stringify(client.getServerCapabilities()));
-            let cursor;
-            do {
-              const page=await client.listTools(cursor?{cursor}:{});
-              console.log('DISCOVERED_TOOLS '+JSON.stringify(page.tools));
-              cursor=page.nextCursor;
-            } while(cursor);
-          } finally {await client.close();}
+          for (const [name,url] of Object.entries({adam:'https://askmyclanker.com/adam',robert:'https://roberts-clanker.robvc1975.workers.dev/robert'})) {
+            const c=new Client({name:'noid-schema-inspector',version:'1.0.0'});
+            try {
+              await c.connect(new StreamableHTTPClientTransport(new URL(url)));
+              let cursor;const tools=[];
+              do {const page=await c.listTools(cursor?{cursor}:{});tools.push(...page.tools);cursor=page.nextCursor;}while(cursor);
+              console.log('PUBLIC_SCHEMAS '+JSON.stringify({name,tools:tools.filter(t=>['start_here','pair','whoami','send','status','replies','catalog','collections','get_item'].includes(t.name)).map(({name,description,inputSchema})=>({name,description,inputSchema}))}));
+            } finally {await c.close();}
+          }
           JS
