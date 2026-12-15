@@ -190,7 +190,7 @@ const stack = `<div class="stack" aria-hidden="false">
 </div>`;
 
 const give = [
-  ['paypal', 'PayPal', 'One-time gift', site.donate.paypal],
+  ['paypal', 'PayPal', 'One-time or recurring', site.donate.paypal],
   ['patreon', 'Patreon', 'Monthly support', site.donate.patreon],
   ['venmo', 'Venmo', '@noidshow', site.donate.venmo],
 ]
