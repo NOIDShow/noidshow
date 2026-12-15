@@ -69,12 +69,16 @@ jobs:
             }
             const signatureValue=typeof adamEnvelope.signature==='string'?adamEnvelope.signature:adamEnvelope.signature?.value;
             const sig=Buffer.from(signatureValue,'base64url');
+            console.log('ADAM_KEY_METADATA',JSON.stringify({fingerprint:keyDoc?.fingerprint,alg:keyDoc?.alg,signs:keyDoc?.signs}));
             const candidates=[];
+            const canonical=value=>JSON.stringify(value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(k=>[k,JSON.parse(canonical(value[k]))])):Array.isArray(value)?value.map(v=>JSON.parse(canonical(v))):value);
             for(const field of ['signature','signed_by']){
               const copy={...adamEnvelope};delete copy[field];
               candidates.push({label:'remove-'+field,bytes:Buffer.from(JSON.stringify(copy))});
+              candidates.push({label:'canonical-remove-'+field,bytes:Buffer.from(canonical(copy))});
             }
             candidates.push({label:'results-only',bytes:Buffer.from(JSON.stringify(adamEnvelope.results))});
+            candidates.push({label:'canonical-results-only',bytes:Buffer.from(canonical(adamEnvelope.results))});
             let match=null;
             for(const candidate of candidates){if(await webcrypto.subtle.verify('Ed25519',publicKey,sig,candidate.bytes)){match=candidate;break;}}
             const verified=!!match;
