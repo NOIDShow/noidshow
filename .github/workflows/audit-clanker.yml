@@ -45,6 +45,11 @@ jobs:
           const adamStart=await readStart(adam);
           const adamEnvelope=JSON.parse(adamStart.content[0].text);
           console.log('ADAM_PROTOCOL',JSON.stringify({tools:adamTools.map(t=>t.name),spec:adamEnvelope.spec,server:adamEnvelope.server,licence:adamEnvelope.licence}));
+          const registrationTools=adamTools.filter(t=>['pair','invite','add_robot','terms'].includes(t.name)).map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema}));
+          console.log('ADAM_REGISTRATION_SURFACE',JSON.stringify({registrationTools,firstTime:adamEnvelope.results?.first_time,pairing:adamEnvelope.results?.pairing,howToReach:adamEnvelope.results?.how_to_reach_him}));
+          const llmsResponse=await fetch('https://askmyclanker.com/llms.txt');
+          const llmsText=await llmsResponse.text();
+          console.log('ADAM_LLMS_INDEX',JSON.stringify({status:llmsResponse.status,contentType:llmsResponse.headers.get('content-type'),relevantLines:llmsText.split(/\\r?\\n/).filter(line=>/register|submission|directory|join|add.{0,20}clanker/i.test(line)).slice(0,30)}));
           try {
             const keyResponse=await fetch('https://askmyclanker.com/adam/.well-known/key');
             const keyText=await keyResponse.text();
