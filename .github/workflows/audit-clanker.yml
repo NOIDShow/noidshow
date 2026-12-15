@@ -45,7 +45,43 @@ jobs:
           const adamStart=await readStart(adam);
           const adamEnvelope=JSON.parse(adamStart.content[0].text);
           console.log('ADAM_PROTOCOL',JSON.stringify({tools:adamTools.map(t=>t.name),spec:adamEnvelope.spec,server:adamEnvelope.server,licence:adamEnvelope.licence}));
+          try {
+            const keyDoc=await (await fetch('https://askmyclanker.com/adam/.well-known/key')).json();
+            const publicKey=await webcrypto.subtle.importKey('jwk',keyDoc.publicKey||keyDoc.public_key,{name:'Ed25519'},false,['verify']);
+            const sig=Buffer.from(adamEnvelope.signature,'base64url');
+            const candidates=[];
+            for(const field of ['signature','signed_by']){
+              const copy={...adamEnvelope};delete copy[field];
+              candidates.push({label:'remove-'+field,bytes:Buffer.from(JSON.stringify(copy))});
+            }
+            candidates.push({label:'results-only',bytes:Buffer.from(JSON.stringify(adamEnvelope.results))});
+            let match=null;
+            for(const candidate of candidates){if(await webcrypto.subtle.verify('Ed25519',publicKey,sig,candidate.bytes)){match=candidate;break;}}
+            const verified=!!match;
+            if(match)assert.equal(await webcrypto.subtle.verify('Ed25519',publicKey,sig,Buffer.from(match.bytes.toString()+' ')),false);
+            console.log('ADAM_SIGNATURE',JSON.stringify({verified,payload:match?.label||null,tamperRejected:!!match}));
+          } catch(e) { console.log('ADAM_SIGNATURE_ERROR',e.name); }
           await adam.close();
+
+          const robert=await connect('https://roberts-clanker.robvc1975.workers.dev/robert','NO ID interoperability audit');
+          const robertStart=await readStart(robert);
+          const robertEnvelope=JSON.parse(robertStart.content[0].text);
+          try {
+            const pem=await (await fetch('https://roberts-clanker.robvc1975.workers.dev/robert/.well-known/key')).text();
+            const {createVerify}=await import('node:crypto');
+            const sig=Buffer.from(robertEnvelope.signature.value,'base64');
+            const candidates=[];
+            for(const field of ['signature']){
+              const copy={...robertEnvelope};delete copy[field];
+              candidates.push({label:'remove-'+field,text:JSON.stringify(copy)});
+            }
+            candidates.push({label:'results-only',text:JSON.stringify(robertEnvelope.results)});
+            const match=candidates.find(c=>{const v=createVerify('RSA-SHA256');v.update(c.text);v.end();return v.verify(pem,sig)});
+            let tamperRejected=false;
+            if(match){const v=createVerify('RSA-SHA256');v.update(match.text+' ');v.end();tamperRejected=!v.verify(pem,sig);}
+            console.log('ROBERT_SIGNATURE',JSON.stringify({verified:!!match,payload:match?.label||null,tamperRejected}));
+          } catch(e) { console.log('ROBERT_SIGNATURE_ERROR',e.name); }
+          await robert.close();
 
           const noid=await connect('https://mcp.noidshow.com/mcp','NO ID compatibility audit');
           const noidTools=(await noid.listTools()).tools;
