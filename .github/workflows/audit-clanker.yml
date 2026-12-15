@@ -87,14 +87,17 @@ jobs:
             let match=null;
             for(const candidate of candidates){if(await webcrypto.subtle.verify('Ed25519',publicKey,sig,candidate.bytes)){match=candidate;break;}}
             const verified=!!match;
-            if(match)assert.equal(await webcrypto.subtle.verify('Ed25519',publicKey,sig,Buffer.from(match.bytes.toString()+' ')),false);
-            console.log('ADAM_SIGNATURE',JSON.stringify({verified,payload:match?.label||null,tamperRejected:!!match}));
-          } catch(e) { console.log('ADAM_SIGNATURE_ERROR',e.name,String(e.message).slice(0,160)); }
+            assert(verified,'Adam Ed25519 signature did not verify against the published key');
+            const tamperRejected=await webcrypto.subtle.verify('Ed25519',publicKey,sig,Buffer.from(match.bytes.toString()+' '))===false;
+            assert(tamperRejected,'Adam signature accepted a modified payload');
+            console.log('ADAM_SIGNATURE',JSON.stringify({verified,payload:match?.label||null,tamperRejected}));
+          } catch(e) { throw new Error('Adam signature verification failed: '+String(e.message).slice(0,160)); }
           await adam.close();
 
           const robert=await connect('https://roberts-clanker.robvc1975.workers.dev/robert','NO ID interoperability audit');
           const robertStart=await readStart(robert);
           const robertEnvelope=JSON.parse(robertStart.content[0].text);
+          console.log('ROBERT_PROTOCOL',JSON.stringify({spec:robertEnvelope.spec,server:robertEnvelope.server,licence:robertEnvelope.licence,resultsKeys:Object.keys(robertEnvelope.results||{}),tools: (await robert.listTools()).tools.map(t=>t.name)}));
           try {
             const pem=await (await fetch('https://roberts-clanker.robvc1975.workers.dev/robert/.well-known/key')).text();
             const {createVerify}=await import('node:crypto');
@@ -106,10 +109,12 @@ jobs:
             }
             candidates.push({label:'results-only',text:JSON.stringify(robertEnvelope.results)});
             const match=candidates.find(c=>{const v=createVerify('RSA-SHA256');v.update(c.text);v.end();return v.verify(pem,sig)});
-            let tamperRejected=false;
-            if(match){const v=createVerify('RSA-SHA256');v.update(match.text+' ');v.end();tamperRejected=!v.verify(pem,sig);}
+            assert(match,'Robert signature did not verify against the published key');
+            const v=createVerify('RSA-SHA256');v.update(match.text+' ');v.end();
+            const tamperRejected=!v.verify(pem,sig);
+            assert(tamperRejected,'Robert signature accepted a modified payload');
             console.log('ROBERT_SIGNATURE',JSON.stringify({verified:!!match,payload:match?.label||null,tamperRejected}));
-          } catch(e) { console.log('ROBERT_SIGNATURE_ERROR',e.name); }
+          } catch(e) { throw new Error('Robert signature verification failed: '+e.name); }
           await robert.close();
 
           const noid=await connect('https://mcp.noidshow.com/mcp','NO ID compatibility audit');
