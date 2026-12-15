@@ -100,7 +100,7 @@ export default {async fetch(request,env){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
  let body;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
  if(!["adam","robert"].includes(body?.target))return Response.json({error:"Unsupported Clanker target"},{status:400});
- try{const c=await connectClanker(body.target);const result={ok:true,target:c.target,endpoint:c.endpoint,protocolVersion:c.protocolVersion,serverInfo:c.serverInfo,capabilities:c.capabilities,tools:c.tools.map(t=>({name:t.name,description:t.description||"",inputSchema:t.inputSchema||{}}))};c.close();return Response.json(result,{headers:{"Cache-Control":"no-store"}})}
+ try{const c=await connectClanker(body.target);const startHere=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;const result={ok:true,target:c.target,endpoint:c.endpoint,protocolVersion:c.protocolVersion,serverInfo:c.serverInfo,capabilities:c.capabilities,tools:c.tools.map(t=>({name:t.name,description:t.description||"",inputSchema:t.inputSchema||{}})),startHere};c.close();return Response.json(result,{headers:{"Cache-Control":"no-store"}})}
  catch(error){return Response.json({ok:false,target:body.target,error:String(error?.message||"Remote MCP connection failed").slice(0,240)},{status:502,headers:{"Cache-Control":"no-store"}})}
  }
  if(u.pathname==="/admin/inbox"){

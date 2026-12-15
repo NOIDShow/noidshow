@@ -50,9 +50,14 @@ jobs:
           assert.equal(result.target, 'adam');
           assert(result.protocolVersion && result.serverInfo?.name);
           assert(Array.isArray(result.tools) && result.tools.some(tool => tool.name === 'start_here'));
+          assert(result.startHere, 'start_here invocation missing');
+          assert(result.tools.some(tool => tool.name === 'send') && result.tools.some(tool => tool.name === 'status') && result.tools.some(tool => tool.name === 'replies'));
           console.log('WORKER_REMOTE_MCP_PROBE_PASS', JSON.stringify({
             target: result.target, protocolVersion: result.protocolVersion,
-            serverInfo: result.serverInfo, tools: result.tools.map(tool => tool.name)
+            serverInfo: result.serverInfo,
+            tools: result.tools.map(tool => tool.name),
+            sendStatusReplySchemas: result.tools.filter(tool => ['send','status','replies'].includes(tool.name)).map(({name,description,inputSchema}) => ({name,description,inputSchema})),
+            startHere: result.startHere
           }));
           JS
 
