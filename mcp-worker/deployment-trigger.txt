@@ -1,1 +1,1 @@
-Initial authorized deployment.
+Identity and catalog release
