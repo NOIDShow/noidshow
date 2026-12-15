@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import { connectClanker } from "./clanker-client.js";
+import { validateSendArguments, extractToolData, findString } from "./clanker-outbox.js";
 const feed="https://media.rss.com/noid/feed.xml";
 const site="https://noidshow.com/";
 const arr=x=>Array.isArray(x)?x:x?[x]:[];
@@ -103,6 +104,72 @@ export default {async fetch(request,env){
  try{const c=await connectClanker(body.target);const startHere=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;const result={ok:true,target:c.target,endpoint:c.endpoint,protocolVersion:c.protocolVersion,serverInfo:c.serverInfo,capabilities:c.capabilities,tools:c.tools.map(t=>({name:t.name,description:t.description||"",inputSchema:t.inputSchema||{}})),startHere};c.close();return Response.json(result,{headers:{"Cache-Control":"no-store"}})}
  catch(error){return Response.json({ok:false,target:body.target,error:String(error?.message||"Remote MCP connection failed").slice(0,240)},{status:502,headers:{"Cache-Control":"no-store"}})}
  }
+ if(u.pathname==="/admin/outbox"&&request.method==="GET"){
+ const response=await env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/outbox/list");
+ const rows=(await response.json()).messages||[];
+ return Response.json({messages:rows.map(m=>({id:m.id,target:m.target,created_at:new Date(m.created).toISOString(),status:m.status,arguments:JSON.parse(m.arguments),receipt_id:m.receipt_id||null,remote_status:m.remote_status||null,reply:m.reply||null,error:m.error||null}))},{headers:{"Cache-Control":"no-store"}});
+ }
+ if(u.pathname==="/admin/outbound"){
+ if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
+ const raw=await request.text();if(raw.length>24000)return Response.json({error:"Request too large"},{status:413});
+ let body;try{body=JSON.parse(raw)}catch{return Response.json({error:"Invalid JSON"},{status:400})}
+ if(!["adam","robert"].includes(body?.target))return Response.json({error:"Unsupported Clanker target"},{status:400});
+ if(body?.approved!==true||body?.confirmation!=="SEND")return Response.json({error:"Explicit send approval is required"},{status:400});
+ if(typeof body.idempotencyKey!=="string"||!/^[A-Za-z0-9_-]{16,100}$/.test(body.idempotencyKey))return Response.json({error:"Invalid idempotency key"},{status:400});
+ let connection;
+ try{
+ connection=await connectClanker(body.target);
+ const sendTool=connection.tools.find(t=>t.name==="send");
+ const args=validateSendArguments(sendTool,body.arguments);
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.target+"\n"+JSON.stringify(args)))),x=>x.toString(16).padStart(2,"0")).join("");
+ const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+ const created=await (await inbox.fetch("https://internal/outbox/create",{method:"POST",body:JSON.stringify({idempotency_key:body.idempotencyKey,fingerprint:digest,target:body.target,arguments:args})})).json();
+ if(!created.created){const m=created.message;return Response.json({ok:true,duplicate:true,outbox:{id:m.id,status:m.status,receipt_id:m.receipt_id||null}} ,{headers:{"Cache-Control":"no-store"}})}
+ let toolResult;
+ try{toolResult=await connection.callTool("send",args)}
+ catch(error){
+ await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:"uncertain",error:"Remote outcome unknown; automatic retry is disabled."})});
+ return Response.json({ok:false,outcome:"uncertain",outbox:{id:created.message.id,status:"uncertain"},error:"The remote call ended without a confirmed receipt. Do not resend automatically."},{status:502,headers:{"Cache-Control":"no-store"}})
+ }
+ if(toolResult?.isError){
+ await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:"failed",error:"Remote send tool returned an error."})});
+ return Response.json({ok:false,outbox:{id:created.message.id,status:"failed"},error:"Remote send tool returned an error."},{status:502,headers:{"Cache-Control":"no-store"}})
+ }
+ const data=extractToolData(toolResult),receipt=findString(data,["message_id","messageId","receipt_id","receipt"]);
+ const senderToken=findString(data,["sender_token","senderToken"]);
+ const remoteStatus=findString(data,["status"]);
+ const state=receipt?"sent":"uncertain";
+ await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:state,receipt_id:receipt,sender_token:senderToken,remote_status:remoteStatus,error:receipt?null:"Remote response did not include a receipt ID."})});
+ connection.close();
+ return Response.json({ok:!!receipt,outbox:{id:created.message.id,status:state,receipt_id:receipt||null,remote_status:remoteStatus||null},error:receipt?null:"Remote response did not include a receipt ID; do not resend automatically."},{status:receipt?200:502,headers:{"Cache-Control":"no-store"}});
+ }catch(error){connection?.close();return Response.json({error:String(error?.message||"Outbound request failed").slice(0,200)},{status:400,headers:{"Cache-Control":"no-store"}})}
+ }
+ if(u.pathname==="/admin/outbox/recheck"){
+ if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
+ let body;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
+ const ids=Array.isArray(body?.ids)?body.ids.slice(0,5).filter(x=>typeof x==="string"&&x.length<=100):[];
+ if(!ids.length)return Response.json({error:"Provide one to five local outbox IDs"},{status:400});
+ const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+ const lookup=await (await inbox.fetch("https://internal/outbox/by-ids",{method:"POST",body:JSON.stringify({ids})})).json();
+ const checked=[];
+ for(const item of lookup.messages||[]){
+  if(!item.receipt_id){checked.push({id:item.id,status:item.status,error:"No remote receipt is available to check."});continue}
+  let c;
+  try{
+   c=await connectClanker(item.target);
+   const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
+   let data={};
+   if(statusTool)data=extractToolData(await c.callTool("status",{message_id:item.receipt_id}));
+   let reply=findString(data,["reply","answer","response"]);
+   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",{message_ids:[item.receipt_id]}));reply=findString(r,["reply","answer","response"])}
+   const remoteStatus=findString(data,["status"]);
+   await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:reply?"answered":remoteStatus||item.status,remote_status:remoteStatus,reply:reply||null,error:null})});
+   checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null});
+   c.close();
+  }catch{c?.close();checked.push({id:item.id,status:item.status,error:"Reply check failed; the saved receipt is unchanged."})}
+ }
+ return Response.json({messages:checked},{headers:{"Cache-Control":"no-store"}});
+ }
  if(u.pathname==="/admin/inbox"){
  if(!["GET","POST"].includes(request.method))return new Response("Method not allowed",{status:405});
  return env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/admin",{method:request.method,body:request.method==="POST"?await request.text():undefined});
@@ -118,7 +185,7 @@ export default {async fetch(request,env){
  return transport.handleRequest(request);
 }};
 export class Inbox {
- constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER)");}
+ constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT)");}
  async keys(){
  return this.ctx.blockConcurrencyWhile(async()=>{
  let stored=await this.ctx.storage.get("signing-key-v1");
@@ -146,6 +213,27 @@ export class Inbox {
  return json({algorithm:"Ed25519",kid:"noid-signing-v1",signature:btoa(String.fromCharCode(...bytes)).split("+").join("-").split("/").join("_").replace(/=+$/,"")});
  }
  if(path==="/admin"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,created,payload,reply FROM messages ORDER BY created DESC LIMIT 100").toArray()});
+ if(path==="/outbox/list"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,created,target,status,arguments,receipt_id,sender_token,remote_status,reply,error FROM outbound_messages ORDER BY created DESC LIMIT 100").toArray()});
+ if(path==="/outbox/create"&&request.method==="POST"){
+ let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
+ const old=this.sql.exec("SELECT id,created,target,status,receipt_id,remote_status,error FROM outbound_messages WHERE idempotency_key=? OR fingerprint=? LIMIT 1",String(a.idempotency_key),String(a.fingerprint)).toArray()[0];
+ if(old)return json({created:false,message:old});
+ const id=crypto.randomUUID();
+ try{this.sql.exec("INSERT INTO outbound_messages (id,idempotency_key,fingerprint,created,target,status,arguments) VALUES (?,?,?,?,?,?,?)",id,String(a.idempotency_key),String(a.fingerprint),now,String(a.target),"sending",JSON.stringify(a.arguments))}
+ catch{return json({created:false,message:this.sql.exec("SELECT id,created,target,status,receipt_id,remote_status,error FROM outbound_messages WHERE idempotency_key=? OR fingerprint=? LIMIT 1",String(a.idempotency_key),String(a.fingerprint)).toArray()[0]})}
+ return json({created:true,message:{id,created:now,target:a.target,status:"sending"}});
+ }
+ if(path==="/outbox/by-ids"&&request.method==="POST"){
+ let a;try{a=await request.json()}catch{return json({messages:[]})}
+ const ids=Array.isArray(a.ids)?a.ids.slice(0,5).map(String):[];
+ return json({messages:ids.map(id=>this.sql.exec("SELECT id,target,status,receipt_id,sender_token,remote_status FROM outbound_messages WHERE id=?",id).toArray()[0]).filter(Boolean)});
+ }
+ if(path==="/outbox/update"&&request.method==="POST"){
+ let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
+ const row=this.sql.exec("SELECT id FROM outbound_messages WHERE id=?",String(a.id)).toArray()[0];if(!row)return json({error:"Outbox record not found"});
+ this.sql.exec("UPDATE outbound_messages SET status=COALESCE(?,status),receipt_id=COALESCE(?,receipt_id),sender_token=COALESCE(?,sender_token),remote_status=COALESCE(?,remote_status),reply=COALESCE(?,reply),error=? WHERE id=?",typeof a.status==="string"?a.status:null,typeof a.receipt_id==="string"?a.receipt_id:null,typeof a.sender_token==="string"?a.sender_token:null,typeof a.remote_status==="string"?a.remote_status:null,typeof a.reply==="string"?a.reply:null,typeof a.error==="string"?a.error:null,String(a.id));
+ return json({ok:true});
+ }
  let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
  if(path==="/send"){
  const payload=JSON.stringify(a.message);if(payload.length>24000)return json({error:"Message too large"});
