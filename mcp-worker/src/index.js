@@ -212,6 +212,29 @@ export default {
  return Response.json({ok:!!receipt,outbox:{id:created.message.id,status:state,receipt_id:receipt||null,remote_status:remoteStatus||null},error:receipt?null:"Remote response did not include a receipt ID; do not resend automatically."},{status:receipt?200:502,headers:{"Cache-Control":"no-store"}});
  }catch(error){connection?.close();return Response.json({error:"Outbound request failed"},{status:400,headers:{"Cache-Control":"no-store"}})}
  }
+ if(u.pathname==="/admin/outbox/adam-reply-state"){
+ if(request.method!=="GET")return new Response("Method not allowed",{status:405,headers:{Allow:"GET"}});
+ const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+ const list=await (await inbox.fetch("https://internal/outbox/list")).json();
+ const items=(list.messages||[]).filter(m=>m.target==="adam"&&m.created>=Date.parse("2026-12-14T08:00:00Z")&&m.created<Date.parse("2026-12-15T08:00:00Z"));
+ let checked=0,failed=0,replyPresent=items.some(m=>!!m.reply);
+ for(const item of items){
+  if(!item.receipt_id){failed++;continue}
+  let c;
+  try{
+   c=await connectClanker("adam");
+   const identity=await identityStore(inbox,"get",{target:"adam"});
+   if(!c.tools.some(t=>t.name==="status")||!c.tools.some(t=>t.name==="replies"))throw Error("Missing tools");
+   const status=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
+   if(status.isError)throw Error("Status failed");
+   const replies=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity));
+   if(replies.isError)throw Error("Replies failed");
+   const reply=findString(extractToolData(status),["reply","answer","response"])||findString(extractToolData(replies),["reply","answer","response"]);
+   replyPresent=replyPresent||!!reply;checked++;
+  }catch{failed++}finally{c?.close()}
+ }
+ return Response.json({checked,failed,replyPresent,found:items.length>0},{headers:{"Cache-Control":"no-store"}});
+ }
  if(u.pathname==="/admin/outbox/recheck"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
  let body;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
