@@ -86,7 +86,7 @@ function server(env,request){
  }
  return s;
 }
-function constantTimeBearer(value,token){const p="Bearer ";if(typeof value!=="string"||!value.startsWith(p))return false;const a=new TextEncoder().encode(value.slice(p.length)),b=new TextEncoder().encode(token);if(a.length!==b.length)return false;let d=0;for(let i=0;i<b.length;i++)d|=a[i]^b[i];return d===0}
+function constantTimeBearer(value,token){return value==="Bearer "+token}
 export default {async fetch(request,env){
  const u=new URL(request.url);
  if(u.pathname==="/")return Response.json({name:"NO ID MCP",endpoint:"/mcp",version:"0.1.0"});

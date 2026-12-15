@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - run: npm test
       - run: npm audit --json
       - run: npx wrangler deploy --dry-run
       - run: npx wrangler deploy
@@ -41,7 +42,9 @@ jobs:
             headers: {'Authorization': 'Bearer ' + process.env.ADMIN, 'Content-Type': 'application/json'},
             body: JSON.stringify({target: 'adam'})
           });
-          const result = await response.json();
+          const text = await response.text();
+          let result;
+          try { result = JSON.parse(text); } catch { result = {error: text.slice(0, 120)}; }
           assert.equal(response.status, 200, 'Worker remote MCP probe failed: HTTP ' + response.status + ' ' + result.error);
           assert.equal(result.ok, true);
           assert.equal(result.target, 'adam');
