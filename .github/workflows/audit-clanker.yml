@@ -55,8 +55,17 @@ jobs:
             if(material&&typeof material==='object'&&material.kty) publicKey=await webcrypto.subtle.importKey('jwk',material,{name:'Ed25519'},false,['verify']);
             else {
               const pem=typeof material==='string'?material:keyText;
-              const der=Buffer.from(pem.replace(/-----[^-]+-----/g,'').replace(/\\s/g,''),'base64');
-              publicKey=await webcrypto.subtle.importKey('spki',der,{name:'Ed25519'},false,['verify']);
+              if(typeof material==='string'&&!material.includes('-----BEGIN')){
+                const raw=Buffer.from(material,'base64');
+                if(raw.length===32) publicKey=await webcrypto.subtle.importKey('jwk',{kty:'OKP',crv:'Ed25519',x:raw.toString('base64url')},{name:'Ed25519'},false,['verify']);
+                else {
+                  const der=Buffer.from(pem.replace(/-----[^-]+-----/g,'').replace(/\\s/g,''),'base64');
+                  publicKey=await webcrypto.subtle.importKey('spki',der,{name:'Ed25519'},false,['verify']);
+                }
+              } else {
+                const der=Buffer.from(pem.replace(/-----[^-]+-----/g,'').replace(/\\s/g,''),'base64');
+                publicKey=await webcrypto.subtle.importKey('spki',der,{name:'Ed25519'},false,['verify']);
+              }
             }
             const signatureValue=typeof adamEnvelope.signature==='string'?adamEnvelope.signature:adamEnvelope.signature?.value;
             const sig=Buffer.from(signatureValue,'base64url');
