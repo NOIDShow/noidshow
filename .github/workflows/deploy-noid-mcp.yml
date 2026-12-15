@@ -223,3 +223,6 @@ jobs:
           assert(d.ok===true,'Authoritative directory check failed');
           console.log('LIVE_IDENTITY_CONSOLE',JSON.stringify({paired:identity.paired,verified:identity.verified,pairCodeConfigured:identity.pairCodeConfigured,listed:d.listed,checked_at:d.checked_at}));
           JS
+
+      - name: Verify published registry version and branding
+        run: node tests/live-registry.mjs

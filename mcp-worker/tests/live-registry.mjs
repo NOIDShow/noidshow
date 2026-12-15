@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+const manifest=JSON.parse(await readFile(new URL('../server.json',import.meta.url),'utf8'));
+const registry=await fetch('https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.NOIDShow%2Fnoid');
+assert.equal(registry.status,200,'Registry unavailable');
+const data=await registry.json();
+const entry=data.servers.find(x=>x.server?.name===manifest.name&&x.server?.version===manifest.version);
+assert(entry,'Published registry version missing');
+const icon=manifest.icons[0].src;
+assert(entry.server.icons?.some(x=>x.src===icon),'Registry icon differs');
+const image=await fetch(icon,{redirect:'error'});
+assert.equal(image.status,200,'Brand image unavailable');
+const bytes=new Uint8Array(await image.arrayBuffer());
+const ascii=(a,b)=>String.fromCharCode(...bytes.slice(a,b));
+assert(ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP','Brand image is not WebP');
+console.log('LIVE_REGISTRY_BRANDING',JSON.stringify({name:manifest.name,version:manifest.version,icon,sha256:createHash('sha256').update(bytes).digest('hex')}));
