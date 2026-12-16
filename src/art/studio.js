@@ -281,13 +281,11 @@ function session(data) {
     : "Artist account";
   document.querySelector("[data-sort=mine]").hidden = !user;
   document.querySelector("[data-sort=queue]").hidden = !user?.moderator;
-  el("sendArt").hidden = !data.open || !user;
+  el("sendArt").hidden = !user;
   say(
-    !data.open
-      ? "Submissions are closed. You can still download your cover."
-      : user
+    user
         ? "Paul and Scott choose the cover. Submissions stay private until approved."
-        : "Sign in under Artist account to submit.",
+        : "Submit anytime. Sign in under Artist account to send your cover.",
     "gate",
   );
 }
