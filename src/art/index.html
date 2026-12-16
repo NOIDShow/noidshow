@@ -33,12 +33,27 @@
 .dept #notice:empty{display:none}
 .dept #notice{border-left:4px solid var(--red);padding:12px;background:var(--ink-3)}
 @media(max-width:760px){.dept .edit{grid-template-columns:1fr;gap:12px}.dept nav{gap:6px}.dept nav button{padding:10px 12px;font-size:14px}.dept canvas{max-width:440px;margin:auto}}
+
+.dept #account{max-width:550px;margin:28px auto}
+.dept #who{font:800 clamp(24px,4vw,34px) Archivo,sans-serif;letter-spacing:-.035em}
+.dept .modes{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--ink);border-radius:30px;margin:22px 0}
+.dept .modes button{border:0;padding-inline:4px}
+.dept .modes button[aria-pressed=false]{background:transparent}
+.dept #account label{margin-bottom:5px}
+.dept #account small{color:var(--paper-2)}
+.dept #account form p,.dept .keyBox p{font-size:16px;margin:16px 0 20px}
+.dept #account form button{width:100%;min-height:46px}
+.dept .keyBox{border-block:1px solid var(--line);margin:18px 0;padding:22px 0}
+.dept #secretArt{font-family:monospace;margin:0 0 16px}
+.dept #accountStatus:empty{display:none}
+.dept #accountStatus{font-weight:600;margin:18px 0 0}
+.dept #leaveArt{border:0;padding-left:0;color:var(--paper-2)}
 </style>
 <div class="eyebrow">NO ID / Value-4-Value</div>
 <h1 class="h-display">Art <span>Department</span></h1>
 <p>Our graphic design department has been outsourced to you.</p>
 <nav aria-label="Artwork" id="artnav">
-<button data-tab="archive">Episode covers</button><button data-tab="studio">Create artwork</button><button data-tab="gallery">Producer gallery</button><button data-tab="account">Artist login</button>
+<button data-tab="archive">Episode covers</button><button data-tab="studio">Create artwork</button><button data-tab="gallery">Producer gallery</button><button data-tab="account">Artist account</button>
 </nav>
 <p id="notice" role="status"></p>
 <section id="archive"><div class="line"><h2>On the record</h2><span class="caption" id="count"></span></div><div class="grid" id="covers"></div><button id="older" hidden>More covers ↓</button></section>
@@ -63,15 +78,36 @@
 </div></div></section>
 <section id="gallery" hidden><div class="line" id="sorts"><button data-sort="new">Newest</button><button data-sort="popular">Most liked</button><button data-sort="winners">Winners</button><button data-sort="board">Leaderboard</button><button data-sort="mine" hidden>My covers</button><button data-sort="queue" hidden>Review queue</button></div>
 <p id="galleryInfo"></p><div id="entries" class="grid"></div><div class="line"><button id="prevArt" hidden>Previous</button><button id="nextArt" hidden>Next</button></div></section>
-<section id="account" hidden class="panel" style="max-width:650px">
+<section id="account" hidden class="panel" aria-labelledby="who">
 <h2 id="who">Artist account</h2>
-<div id="joinArt"><p>Use a public artist name. Save your private sign-in key in a password manager. There’s no email recovery.</p>
-<form id="signupArt"><label>Artist name<input id="handle" required pattern="[a-zA-Z0-9_\-]{3,24}" maxlength="24" placeholder="3–24 letters, numbers, underscores or dashes"></label><button>Create account</button></form>
-<form id="signinArt"><label>Returning artist<input type="password" autocomplete="off" required id="keyArt" placeholder="Private sign-in key"></label><button>Sign in</button></form></div>
-<div id="signedArt" hidden><p>Save your key before signing out. This browser remembers it until you sign out or clear site data.</p><button id="revealKey">Show private key</button><input hidden readonly id="secretArt" aria-label="Private sign-in key"><p id="artistNum"></p><button id="leaveArt">Sign out</button></div>
+<div id="joinArt">
+<div class="modes" role="group" aria-label="Account options">
+<button id="newArtist" aria-pressed="true" aria-controls="signupArt">New artist</button>
+<button id="returnArtist" aria-pressed="false" aria-controls="signinArt">Sign in</button>
+</div>
+<form id="signupArt">
+<label>Public artist name<input id="handle" required autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9_\-]{3,24}" maxlength="24" aria-describedby="nameHint"></label>
+<small id="nameHint">3–24 letters, numbers, underscores or dashes.</small>
+<p>Pick a name for your artwork. We’ll generate your private sign-in key when you create your account.</p>
+<button class="primary">Create account</button>
+</form>
+<form id="signinArt" hidden>
+<label>Private sign-in key<input type="password" autocomplete="current-password" required id="keyArt" placeholder="Paste your saved key" aria-describedby="keyHint"></label>
+<p id="keyHint">Use the key you saved when you joined. If you’re signed in on another device, open your artist account there and select <strong>Copy key</strong>.</p>
+<button class="primary">Sign in</button>
+</form></div>
+<div id="signedArt" hidden>
+<p id="artistNum"></p>
+<div class="keyBox">
+<h3 id="keyHeading">Your private sign-in key</h3>
+<p>Save this key in your password manager. You’ll need it on other devices. There’s no email recovery.</p>
+<input hidden readonly id="secretArt" aria-label="Private sign-in key" autocomplete="off">
+<div class="line"><button class="primary" id="copyArtKey">Copy key</button><button id="revealKey">Show key</button></div>
+</div>
+<button id="leaveArt">Sign out</button></div>
 <p id="accountStatus" role="status"></p></section>
 </main>
 {{FOOTER}}
 {{PLAYER}}
-<script type="module" src="/art/studio.js?v=1"></script>
+<script type="module" src="/art/studio.js?v=2"></script>
 </body></html>
