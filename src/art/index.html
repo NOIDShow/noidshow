@@ -1,0 +1,77 @@
+<!--page title="Art Department | NO ID" path="/art/" nav="" description="Design a NO ID episode cover, browse the archive and vote on producer artwork."-->
+{{HEAD}}
+<body>
+{{HEADER}}
+<main class="wrap dept" id="main">
+<style>
+.dept{padding-block:clamp(36px,6vw,96px);color:var(--paper);overflow-wrap:anywhere}
+.dept h1{font-size:clamp(32px,7vw,110px);line-height:1.06;margin:18px 0}
+.dept h1 span,.dept .hot{color:var(--red-2)}
+.dept p{color:var(--paper-2);line-height:1.55;margin:10px 0}
+.dept nav,.dept .line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dept nav{margin:30px 0 22px;padding-block:16px;border-block:1px solid var(--line)}
+.dept button,.dept .pick{cursor:pointer;border:1px solid var(--line);border-radius:30px;padding:11px 17px;color:var(--paper);background:var(--ink-2);font:700 15px Archivo,sans-serif}
+.dept button:hover,.dept .pick:hover{border-color:var(--paper)}
+.dept button[aria-pressed=true],.dept .primary,.dept .pick{background:#c62025;color:white}
+.dept button:disabled{opacity:.6;cursor:wait}
+.dept [hidden]{display:none!important}
+.dept .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:24px 18px;margin:22px 0}
+.dept article{min-width:0}
+.dept article img,.dept canvas{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:8px;background:var(--ink-3)}
+.dept article h3{font:800 20px Archivo,sans-serif;margin:12px 0}
+.dept article small,.dept .caption{font:500 12px 'JB Mono',monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--paper-2)}
+.dept article button{font-size:14px;padding:8px 12px}
+.dept .edit{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,1fr);gap:32px;align-items:start}
+.dept .panel{background:var(--ink-2);padding:clamp(16px,3vw,34px);border:1px solid var(--line);border-radius:16px}
+.dept label{display:block;margin:14px 0;font-weight:600}
+.dept input:not([type=checkbox]),.dept select{display:block;width:100%;background:var(--ink);color:var(--paper);font-size:16px;padding:10px;border:1px solid var(--line);border-radius:6px;margin-top:6px;accent-color:var(--red)}
+.dept input[type=range]{padding:0}
+.dept .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dept .pair label{margin:6px 0}
+.dept canvas{touch-action:none;cursor:move}
+.dept a:hover{text-decoration:underline}
+.dept #notice:empty{display:none}
+.dept #notice{border-left:4px solid var(--red);padding:12px;background:var(--ink-3)}
+@media(max-width:760px){.dept .edit{grid-template-columns:1fr;gap:12px}.dept nav{gap:6px}.dept nav button{padding:10px 12px;font-size:14px}.dept canvas{max-width:440px;margin:auto}}
+</style>
+<div class="eyebrow">NO ID / Value-4-Value</div>
+<h1 class="h-display">Art <span>Department</span></h1>
+<p>Our graphic design department has been outsourced to you.</p>
+<nav aria-label="Artwork" id="artnav">
+<button data-tab="archive">Episode covers</button><button data-tab="studio">Create artwork</button><button data-tab="gallery">Producer gallery</button><button data-tab="account">Artist login</button>
+</nav>
+<p id="notice" role="status"></p>
+<section id="archive"><div class="line"><h2>On the record</h2><span class="caption" id="count"></span></div><div class="grid" id="covers"></div><button id="older" hidden>More covers ↓</button></section>
+<section id="studio" hidden>
+<div class="edit">
+<div><canvas width="900" height="900" id="proof" aria-label="Square cover preview"></canvas><p class="caption">Drag to crop · 3000 × 3000 JPG</p></div>
+<div class="panel">
+<div class="line"><button class="primary" id="choose">Choose image</button><input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden><a id="brand" download class="hot">Download logo ↓</a></div>
+<p id="imageinfo">Choose a JPG, PNG or WebP. Editing stays on your device.</p>
+<label>Zoom<input type="range" id="zoom" min="1" max="4" step=".01" value="1"></label>
+<div class="pair"><label>Horizontal<input type="range" id="panX" min="-100" max="100" value="0"></label><label>Vertical<input type="range" id="panY" min="-100" max="100" value="0"></label></div>
+<div class="pair"><label>Logo<select id="corner"><option>Top left</option><option>Top right</option><option>Bottom left</option><option>Bottom right</option><option>None</option></select></label><label>Logo size<input id="size" type="range" min="10" max="45" value="21"></label></div>
+<label>Cover text (optional)<input id="words" maxlength="56" placeholder="Episode title"></label>
+<div class="pair"><label>Type<select id="face"><option>Ultra</option><option>Archivo</option><option>Georgia</option></select></label><label>Placement<select id="placement"><option>Bottom</option><option>Top</option><option>Center</option></select></label></div>
+<div class="line"><button class="primary" id="saveArt">Download JPG</button><button id="resetArt">Reset layout</button></div>
+<hr style="margin:22px 0;border:0;border-top:1px solid var(--line)">
+<h2>Submit a cover</h2><p id="gate"></p>
+<form id="sendArt" hidden><label>Artwork title<input id="artTitle" required maxlength="80"></label>
+<label><input type="checkbox" required> I have permission to submit this artwork and allow NO ID to display it with my artist name and use it as episode art.</label>
+<button class="primary">Send for review</button></form>
+<p id="studioStatus" role="status"></p>
+</div></div></section>
+<section id="gallery" hidden><div class="line" id="sorts"><button data-sort="new">Newest</button><button data-sort="popular">Most liked</button><button data-sort="winners">Winners</button><button data-sort="board">Leaderboard</button><button data-sort="mine" hidden>My covers</button><button data-sort="queue" hidden>Review queue</button></div>
+<p id="galleryInfo"></p><div id="entries" class="grid"></div><div class="line"><button id="prevArt" hidden>Previous</button><button id="nextArt" hidden>Next</button></div></section>
+<section id="account" hidden class="panel" style="max-width:650px">
+<h2 id="who">Artist account</h2>
+<div id="joinArt"><p>Use a public artist name. Save your private sign-in key in a password manager. There’s no email recovery.</p>
+<form id="signupArt"><label>Artist name<input id="handle" required pattern="[a-zA-Z0-9_\-]{3,24}" maxlength="24" placeholder="3–24 letters, numbers, underscores or dashes"></label><button>Create account</button></form>
+<form id="signinArt"><label>Returning artist<input type="password" autocomplete="off" required id="keyArt" placeholder="Private sign-in key"></label><button>Sign in</button></form></div>
+<div id="signedArt" hidden><p>Save your key before signing out. This browser remembers it until you sign out or clear site data.</p><button id="revealKey">Show private key</button><input hidden readonly id="secretArt" aria-label="Private sign-in key"><p id="artistNum"></p><button id="leaveArt">Sign out</button></div>
+<p id="accountStatus" role="status"></p></section>
+</main>
+{{FOOTER}}
+{{PLAYER}}
+<script type="module" src="/art/studio.js?v=1"></script>
+</body></html>
