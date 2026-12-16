@@ -148,7 +148,7 @@ function footer(nav) {
         <div><h2>Contact</h2><ul>
           <li><a href="mailto:${site.email}">Email us</a></li><li><a href="${site.voicemail}" ${ext}>Voicemail</a></li>
         </ul></div>
-        <div><h2>Extras</h2><ul><li><a href="/headlines/">Narrative Machine</a></li><li><a href="/acronyms/">Government Acronym Generator</a></li></ul></div>
+        <div><h2>Extras</h2><ul><li><a href="/art/">Art Department</a></li><li><a href="/headlines/">Narrative Machine</a></li><li><a href="/acronyms/">Government Acronym Generator</a></li></ul></div>
       </div>
     </div>
     <div class="footer-bottom">
