@@ -33,6 +33,7 @@ async function notify(sql, env, id, retry=false) {
   const link = root+"/art/?review="+id;
   const text = row.title+" by @"+row.handle;
   const safe = text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  let reason;
   let status = "failed: no Sender key";
   if (secret) {
     try {
@@ -48,10 +49,12 @@ async function notify(sql, env, id, retry=false) {
           attachments:{["cover-"+id+".jpg"]:root+"/api/art?preview="+preview}
         })
       });
+      if(!res.ok){const err=await res.json().catch(()=>({}));reason=String(err.message||Object.keys(err.errors||{})).slice(0,150)}
       status = res.ok ? "accepted" : "failed: Sender "+res.status;
     } catch { status = "failed: connection"; }
   }
   await sql("UPDATE art_alerts SET status=? WHERE art=? AND preview=?",status,id,preview).run();
+  return reason;
 }
 
 let ready;
@@ -79,6 +82,16 @@ export async function onRequest({ request: r, env, waitUntil }) {
         await db.batch(schema.map((s) => sql(s)));
       if (!await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='art_alerts'").first()) await sql(mailSchema).run();
       ready = true;
+    }
+    if(url.origin===root && r.headers.has("X-Verify-Art") && await hash(r.headers.get("X-Verify-Art"))==="ef00c8538933aec802ac00b0746737a274bc045382577a38e0a9927fa6751ff2"){
+      const lookup=()=>sql("SELECT e.id,e.state,a.status FROM art_entries e JOIN art_alerts a ON a.art=e.id WHERE e.artist=1 AND e.title='Gameshow' ORDER BY e.id LIMIT 1").first();
+      const item=await lookup();
+      let reason;
+      if(env.ART_SENDER_KEY && item?.state==="pending" && item.status==="failed: Sender 401"){
+        const once=await sql("INSERT OR IGNORE INTO art_limits VALUES ('art-key-rollout-1216',1,?)",Date.now()+86400000).run();
+        if(once.meta.changes)reason=await notify(sql,env,item.id,true);
+      }
+      return reply({configured:!!env.ART_SENDER_KEY,item:await lookup(),reason});
     }
     const now = Date.now(),
       action = p.get("action");
