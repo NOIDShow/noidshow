@@ -29,7 +29,7 @@ async function notify(sql, env, id, retry=false) {
     ? sql("UPDATE art_alerts SET preview=?,expires=?,status='sending' WHERE art=? AND (status LIKE 'failed%' OR (status='sending' AND expires<?))",preview,until,id,Date.now())
     : sql("INSERT OR IGNORE INTO art_alerts(art,preview,expires,status) VALUES (?,?,?,'sending')",id,preview,until)).run();
   if (!claim.meta.changes) return;
-  const secret = env.ART_SENDER_KEY || (env.NEWSLETTER_PROVIDER==="sender" && env.NEWSLETTER_API_KEY);
+  const secret = (env.ART_SENDER_KEY || (env.NEWSLETTER_PROVIDER==="sender" && env.NEWSLETTER_API_KEY) || "").trim().replace(/^Bearer\s+/i, "");
   const link = root+"/art/?review="+id;
   const text = row.title+" by @"+row.handle;
   const safe = text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -77,13 +77,7 @@ export async function onRequest({ request: r, env, waitUntil }) {
         ).first())
       )
         await db.batch(schema.map((s) => sql(s)));
-      await sql(mailSchema).run();
-      // Temporary production migration. Only the existing owner and confirmed submission qualify.
-      if (url.hostname==="noidshow.com") {
-        await sql("UPDATE art_users SET moderator=1 WHERE id=1 AND handle='SirScottTheJew' COLLATE BINARY AND blocked=0 AND EXISTS(SELECT 1 FROM art_entries WHERE artist=1 AND title='Gameshow')").run();
-        const first=await sql("SELECT id FROM art_entries WHERE artist=1 AND title='Gameshow' AND state='pending' AND EXISTS(SELECT 1 FROM art_users WHERE id=1 AND moderator=1) ORDER BY id LIMIT 1").first();
-        if(first) waitUntil(notify(sql,env,first.id));
-      }
+      if (!await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='art_alerts'").first()) await sql(mailSchema).run();
       ready = true;
     }
     const now = Date.now(),
@@ -163,7 +157,6 @@ export async function onRequest({ request: r, env, waitUntil }) {
       ).all();
       return reply({
         user,
-        ...(p.has("deployCheck") && await hash(p.get("deployCheck"))==="72cefd3fd8820f75ca664947836ff2776fcb1287e89cd97a7e00af741d5ed8cc" ? {setup:await sql("SELECT moderator,(SELECT status FROM art_alerts ORDER BY art LIMIT 1) AS mail FROM art_users WHERE id=1").first()}:{}),
         open,
         entries: entries.results,
         board: board.results,
