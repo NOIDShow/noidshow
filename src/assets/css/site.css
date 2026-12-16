@@ -153,8 +153,14 @@ svg { fill: currentColor; }
 .header-cta .btn { min-height: 42px; padding: 0 18px; font-size: 15px; }
 .menu-btn { display: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-2); background: none; align-items: center; justify-content: center; }
 .menu-btn svg { width: 20px; height: 20px; }
+.site-header .nav a { white-space: nowrap; }
+@media (min-width: 921px) and (max-width: 1140px) {
+  .site-header .wrap { gap: 12px; }
+  .site-header .nav a { padding-inline: 7px; }
+  .brand > span:not(.brand__badge) { display: none; }
+}
 @media (max-width: 920px) {
-  .nav { position: fixed; inset: 80px 0 auto 0; flex-direction: column; padding: 12px var(--gutter) 24px; background: rgba(14, 13, 11, .97); border-bottom: 1px solid var(--line); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: .25s var(--ease); }
+  .nav { max-height: calc(100dvh - 80px); overflow-y: auto; position: fixed; inset: 80px 0 auto 0; flex-direction: column; padding: 12px var(--gutter) 24px; background: rgba(14, 13, 11, .97); border-bottom: 1px solid var(--line); transform: translateY(-8px); opacity: 0; pointer-events: none; transition: .25s var(--ease); }
   .nav a { font-size: 20px; padding: 12px 8px; }
   .nav.is-open { transform: none; opacity: 1; pointer-events: auto; }
   .menu-btn { display: inline-flex; }
