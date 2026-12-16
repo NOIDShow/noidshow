@@ -262,9 +262,33 @@ function download(blob) {
 }
 el("saveArt").onclick = (e) =>
   busy(e.target, async () => download(await render(3000)), "studioStatus");
+const review = Number(new URLSearchParams(location.search).get("review")) || 0;
+function openReview() {
+  if (account.user?.moderator) {
+    sort = "queue";
+    artist = offset = 0;
+    tab("gallery");
+  } else {
+    tab("account");
+    if (!account.user) chooseMode(false);
+    say("Sign in with a moderator account to review artwork.", "accountStatus");
+  }
+}
+const grant = node("button", "Add moderator");
+grant.hidden = true;
+el("signedArt").prepend(grant);
+grant.onclick = () => busy(grant, async () => {
+  const id = Number(prompt("Enter the artist ID from their account."));
+  if (!Number.isSafeInteger(id) || id < 1) return;
+  const handle = prompt("Enter their exact public artist name.")?.trim().replace(/^@/,"");
+  if (!handle || !confirm("Allow @" + handle + " (ID " + id + ") to view private submissions, approve and delete covers, block artists and pick winners?")) return;
+  await api("action=grant", { id, handle });
+  say("Moderator access granted to @" + handle + ". Have them refresh the page.", "accountStatus");
+}, "accountStatus");
 function session(data) {
   account = data;
   const user = data.user;
+  grant.hidden = !(user?.moderator && user.id === 1 && user.handle === "SirScottTheJew");
   el("joinArt").hidden = !!user;
   el("signedArt").hidden = !user;
   el("secretArt").hidden = true;
@@ -354,6 +378,7 @@ for (const id of ["signupArt", "signinArt"])
         key = token;
         localStorage.setItem("noid-art-key", key);
         session(result);
+        if (review && !signup) openReview();
         e.target.reset();
         if (signup) {
           if (el("keyHeading")) say("Account created. Save your key.", "keyHeading");
@@ -421,7 +446,7 @@ async function gallery() {
   say("Loading…", "galleryInfo");
   try {
     const data = await api(
-      "sort=" + sort + "&artist=" + artist + "&offset=" + offset,
+      "sort=" + sort + "&artist=" + artist + "&offset=" + offset + "&review=" + review,
     );
     if (version !== revision) return;
     session(data);
@@ -481,6 +506,10 @@ async function gallery() {
           })
           .catch(() => (img.alt = "Preview unavailable"));
       card.append(img, node("h3", entry.title), line);
+      if (sort === "queue" && entry.id === review) {
+        card.style.outline = "2px solid var(--red)";
+        card.style.outlineOffset = "6px";
+      }
       const act = async (action, episode) => {
         await api("action=" + action, {
           id: action === "block" ? entry.artist : entry.id,
@@ -488,6 +517,10 @@ async function gallery() {
         });
         await gallery();
       };
+      if (data.user?.moderator && entry.state === "pending" && entry.alert) {
+        card.append(node("p", entry.alert === "accepted" ? "Alert accepted by Sender" : "Email " + entry.alert));
+        if (entry.alert.startsWith("failed")) button("Retry email", () => act("retry"));
+      }
       if (entry.episode)
         card.append(node("p", "Episode " + entry.episode + " · Winner"));
       else if (entry.state === "pending")
@@ -529,7 +562,10 @@ tab("archive");
 session({});
 api()
   .then((data) => {
-    if (!account.user) session(data);
+    if (!account.user) {
+      session(data);
+      if (review) openReview();
+    }
   })
   .catch(() =>
     say("Community features offline. The editor still works.", "gate"),
