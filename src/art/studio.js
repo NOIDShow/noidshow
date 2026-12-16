@@ -269,6 +269,8 @@ function session(data) {
   el("signedArt").hidden = !user;
   el("secretArt").hidden = true;
   el("secretArt").value = "";
+  say("Show key", "revealKey");
+  if (el("keyHeading")) say("Your private sign-in key", "keyHeading");
   say(user ? "@" + user.handle : "Artist account", "who");
   say(
     user ? "Artist ID " + user.id + (user.moderator ? " · Moderator" : "") : "",
@@ -276,7 +278,7 @@ function session(data) {
   );
   document.querySelector("[data-tab=account]").textContent = user
     ? "@" + user.handle
-    : "Artist login";
+    : "Artist account";
   document.querySelector("[data-sort=mine]").hidden = !user;
   document.querySelector("[data-sort=queue]").hidden = !user?.moderator;
   el("sendArt").hidden = !data.open || !user;
@@ -285,9 +287,31 @@ function session(data) {
       ? "Submissions are closed. You can still download your cover."
       : user
         ? "Paul and Scott choose the cover. Submissions stay private until approved."
-        : "Sign in under Artist login to submit.",
+        : "Sign in under Artist account to submit.",
     "gate",
   );
+}
+function chooseMode(signup) {
+  el("signupArt").hidden = !signup;
+  el("signinArt").hidden = signup;
+  el("newArtist").setAttribute("aria-pressed", signup);
+  el("returnArtist").setAttribute("aria-pressed", !signup);
+  say("", "accountStatus");
+  el(signup ? "handle" : "keyArt").focus();
+}
+if (el("newArtist")) {
+  el("newArtist").onclick = () => chooseMode(true);
+  el("returnArtist").onclick = () => chooseMode(false);
+  el("copyArtKey").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(key);
+      say("Key copied. Save it somewhere private.", "accountStatus");
+    } catch {
+      if (el("secretArt").hidden) el("revealKey").click();
+      el("secretArt").select();
+      say("Copy the selected key and save it somewhere private.", "accountStatus");
+    }
+  };
 }
 const hex = (bytes) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -300,7 +324,9 @@ for (const id of ["signupArt", "signinArt"])
         const signup = id === "signupArt";
         const token = signup
           ? hex(crypto.getRandomValues(new Uint8Array(32)))
-          : el("keyArt").value.trim();
+          : el("keyArt").value.trim().toLowerCase();
+        if (!signup && !/^[a-f0-9]{64}$/.test(token))
+          throw Error("Paste the full 64-character key you saved when you joined.");
         if (signup) {
           const digest = hex(
             new Uint8Array(
@@ -310,18 +336,31 @@ for (const id of ["signupArt", "signinArt"])
               ),
             ),
           );
-          await api("action=register", {
-            handle: el("handle").value.trim(),
-            digest,
-          });
+          try {
+            await api("action=register", {
+              handle: el("handle").value.trim(),
+              digest,
+            });
+          } catch (err) {
+            if (err.message === "Choose another name")
+              throw Error("That name is taken. Try another, or select Sign in if it’s yours.");
+            throw err;
+          }
+          // Preserve the key even if the post-registration lookup fails.
+          localStorage.setItem("noid-art-key", token);
         }
         const result = await api("", undefined, token);
-        if (!result.user) throw Error("Check your sign-in key.");
+        if (!result.user) throw Error(signup
+          ? "Account created. Refresh this page on this device to view your key."
+          : "That key didn’t match an account. Copy it again from your saved login.");
         key = token;
         localStorage.setItem("noid-art-key", key);
         session(result);
         e.target.reset();
-        if (signup) el("revealKey").click();
+        if (signup) {
+          if (el("keyHeading")) say("Account created. Save your key.", "keyHeading");
+          el("revealKey").click();
+        }
       },
       "accountStatus",
     );
@@ -331,7 +370,7 @@ el("revealKey").onclick = () => {
   field.hidden = !field.hidden;
   field.value = field.hidden ? "" : key;
   if (!field.hidden) field.select();
-  say(field.hidden ? "Show private key" : "Hide private key", "revealKey");
+  say(field.hidden ? "Show key" : "Hide key", "revealKey");
 };
 el("leaveArt").onclick = () => {
   localStorage.removeItem("noid-art-key");
