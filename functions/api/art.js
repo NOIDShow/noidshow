@@ -57,9 +57,8 @@ export async function onRequest({ request: r, env }) {
       : null;
     const admin = !!user?.moderator,
       uid = user?.id || 0;
-    const open = !!(await sql(
-      "SELECT 1 FROM art_users WHERE moderator=1 AND blocked=0 LIMIT 1",
-    ).first());
+    // Always accept submissions. Only publication requires a moderator.
+    const open = true;
     if (!post) {
       if (p.has("image")) {
         const full = p.has("full");
@@ -89,7 +88,7 @@ export async function onRequest({ request: r, env }) {
         });
       }
       const sort = p.get("sort"),
-        offset = Math.min(500, Math.max(0, parseInt(p.get("offset")) || 0));
+        offset = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, parseInt(p.get("offset")) || 0));
       const filter =
         sort === "queue" && admin
           ? "e.state='pending'"
@@ -153,7 +152,6 @@ export async function onRequest({ request: r, env }) {
         : fail("Choose another name");
     }
     if (action === "submit") {
-      if (!open) return fail("Submissions are not open yet");
       if (await limited("upload", 6)) return fail("Daily limit reached", 429);
       const form = await r.formData(),
         title = String(form.get("title") || "").trim();
@@ -186,23 +184,20 @@ export async function onRequest({ request: r, env }) {
         image = await jpeg(form.get("jpeg"), 3000, 1800000);
       if (!thumb || !image)
         return fail("Use the editor to export a smaller JPEG");
-      const result = await sql(
-        "INSERT INTO art_entries(artist,title,created,thumb,jpeg) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM art_entries)<100 AND (SELECT count(*) FROM art_entries WHERE artist=? AND state='pending')<3",
+      await sql(
+        "INSERT INTO art_entries(artist,title,created,thumb,jpeg) VALUES (?,?,?,?,?)",
         uid,
         title,
         now,
         thumb,
         image,
-        uid,
       ).run();
-      return result.meta.changes
-        ? reply({ ok: true })
-        : fail("Submission queue full. Please try later.");
+      return reply({ ok: true });
     }
     const { id, episode } = await r.json();
     if (!Number.isSafeInteger(id) || id < 1) return fail("Invalid selection");
     if (action === "vote" || action === "unvote") {
-      if (!open || (await limited("vote", 150)))
+      if (await limited("vote", 150))
         return fail("Voting unavailable", 429);
       await sql(
         action === "vote"
