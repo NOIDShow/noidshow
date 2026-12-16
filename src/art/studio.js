@@ -461,7 +461,7 @@ async function gallery() {
           ? "No covers here yet. Browse Episode covers or create your own."
           : board
             ? "Ranked by episode wins, then votes."
-            : "Listeners vote. Paul and Scott pick the cover.",
+            : "Producers vote. Paul and Scott pick the cover.",
       "galleryInfo",
     );
     for (const entry of rows) {
