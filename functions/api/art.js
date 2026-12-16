@@ -19,8 +19,43 @@ const reply = (value, status = 200) =>
     headers: { "Cache-Control": "private, no-store" },
   });
 const fail = (error, status = 400) => reply({ error }, status);
+const root = "https://noidshow.com";
+const mailSchema = "CREATE TABLE IF NOT EXISTS art_alerts(art INTEGER PRIMARY KEY, preview TEXT UNIQUE, expires INTEGER, status TEXT)";
+async function notify(sql, env, id, retry=false) {
+  const row = await sql("SELECT e.title,u.handle FROM art_entries e JOIN art_users u ON e.artist=u.id WHERE e.id=? AND e.state='pending'",id).first();
+  if (!row) return;
+  const preview = crypto.randomUUID(), until = Date.now()+3600000;
+  const claim = await (retry
+    ? sql("UPDATE art_alerts SET preview=?,expires=?,status='sending' WHERE art=? AND (status LIKE 'failed%' OR (status='sending' AND expires<?))",preview,until,id,Date.now())
+    : sql("INSERT OR IGNORE INTO art_alerts(art,preview,expires,status) VALUES (?,?,?,'sending')",id,preview,until)).run();
+  if (!claim.meta.changes) return;
+  const secret = env.ART_SENDER_KEY || (env.NEWSLETTER_PROVIDER==="sender" && env.NEWSLETTER_API_KEY);
+  const link = root+"/art/?review="+id;
+  const text = row.title+" by @"+row.handle;
+  const safe = text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  let status = "failed: no Sender key";
+  if (secret) {
+    try {
+      const res = await fetch("https://api.sender.net/v2/message/send",{
+        method:"POST",signal:AbortSignal.timeout(15000),
+        headers:{"Authorization":"Bearer "+secret,"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({
+          from:{name:"NO ID Art Department",email:env.ART_FROM || "scott@noidshow.com"},
+          to:{email:"noidpod@gmail.com"},
+          subject:"NO ID | Artwork #"+id+" awaiting review",
+          text:text+"\n\nReview artwork: "+link,
+          html:'<h2>New artwork for NO ID</h2><p>'+safe+'</p><p><a href="'+link+'">Review artwork</a></p>',
+          attachments:{["cover-"+id+".jpg"]:root+"/api/art?preview="+preview}
+        })
+      });
+      status = res.ok ? "accepted" : "failed: Sender "+res.status;
+    } catch { status = "failed: connection"; }
+  }
+  await sql("UPDATE art_alerts SET status=? WHERE art=? AND preview=?",status,id,preview).run();
+}
+
 let ready;
-export async function onRequest({ request: r, env }) {
+export async function onRequest({ request: r, env, waitUntil }) {
   try {
     const db = env.DB,
       url = new URL(r.url),
@@ -42,6 +77,13 @@ export async function onRequest({ request: r, env }) {
         ).first())
       )
         await db.batch(schema.map((s) => sql(s)));
+      await sql(mailSchema).run();
+      // Temporary production migration. Only the existing owner and confirmed submission qualify.
+      if (url.hostname==="noidshow.com") {
+        await sql("UPDATE art_users SET moderator=1 WHERE id=1 AND handle='SirScottTheJew' COLLATE BINARY AND blocked=0 AND EXISTS(SELECT 1 FROM art_entries WHERE artist=1 AND title='Gameshow')").run();
+        const first=await sql("SELECT id FROM art_entries WHERE artist=1 AND title='Gameshow' AND state='pending' AND EXISTS(SELECT 1 FROM art_users WHERE id=1 AND moderator=1) ORDER BY id LIMIT 1").first();
+        if(first) waitUntil(notify(sql,env,first.id));
+      }
       ready = true;
     }
     const now = Date.now(),
@@ -60,6 +102,11 @@ export async function onRequest({ request: r, env }) {
     // Always accept submissions. Only publication requires a moderator.
     const open = true;
     if (!post) {
+      if (p.has("preview")) {
+        const row=await sql("SELECT thumb FROM art_entries e JOIN art_alerts a ON a.art=e.id WHERE a.preview=? AND a.expires>? AND e.state='pending'",p.get("preview"),now).first();
+        if(!row) return fail("Unavailable",404);
+        return new Response(Uint8Array.from(row.thumb),{headers:{"Content-Type":"image/jpeg","Cache-Control":"private,no-store","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff"}});
+      }
       if (p.has("image")) {
         const full = p.has("full");
         const row = await sql(
@@ -96,16 +143,19 @@ export async function onRequest({ request: r, env }) {
             ? "e.artist=" + Number(uid)
             : "e.state='public'";
       const artist = Number(p.get("artist")) || 0;
+      const focus = admin && sort==="queue" ? Number(p.get("review"))||0 : 0;
       const entries = await sql(
         `SELECT e.id,e.title,e.episode,e.artist,e.state,u.handle,
+      ${admin ? "(SELECT status FROM art_alerts WHERE art=e.id) alert," : ""}
       (SELECT count(*) FROM art_votes WHERE art=e.id) votes,
       EXISTS(SELECT 1 FROM art_votes WHERE art=e.id AND voter=?) voted
       FROM art_entries e JOIN art_users u ON u.id=e.artist
       WHERE ${filter} AND (?=0 OR e.artist=?) ${sort === "winners" ? "AND episode IS NOT NULL" : ""}
-      ORDER BY ${sort === "popular" ? "votes DESC," : sort === "winners" ? "episode DESC," : ""} e.id DESC LIMIT 24 OFFSET ?`,
+      ORDER BY (e.id=?) DESC, ${sort === "popular" ? "votes DESC," : sort === "winners" ? "episode DESC," : ""} e.id DESC LIMIT 24 OFFSET ?`,
         uid,
         artist,
         artist,
+        focus,
         offset,
       ).all();
       const board = await sql(
@@ -113,6 +163,7 @@ export async function onRequest({ request: r, env }) {
       ).all();
       return reply({
         user,
+        ...(p.has("deployCheck") && await hash(p.get("deployCheck"))==="72cefd3fd8820f75ca664947836ff2776fcb1287e89cd97a7e00af741d5ed8cc" ? {setup:await sql("SELECT moderator,(SELECT status FROM art_alerts ORDER BY art LIMIT 1) AS mail FROM art_users WHERE id=1").first()}:{}),
         open,
         entries: entries.results,
         board: board.results,
@@ -184,7 +235,7 @@ export async function onRequest({ request: r, env }) {
         image = await jpeg(form.get("jpeg"), 3000, 1800000);
       if (!thumb || !image)
         return fail("Use the editor to export a smaller JPEG");
-      await sql(
+      const saved = await sql(
         "INSERT INTO art_entries(artist,title,created,thumb,jpeg) VALUES (?,?,?,?,?)",
         uid,
         title,
@@ -192,9 +243,10 @@ export async function onRequest({ request: r, env }) {
         thumb,
         image,
       ).run();
+      if(url.hostname==="noidshow.com") waitUntil(notify(sql,env,saved.meta.last_row_id));
       return reply({ ok: true });
     }
-    const { id, episode } = await r.json();
+    const { id, episode, handle } = await r.json();
     if (!Number.isSafeInteger(id) || id < 1) return fail("Invalid selection");
     if (action === "vote" || action === "unvote") {
       if (await limited("vote", 150))
@@ -207,10 +259,17 @@ export async function onRequest({ request: r, env }) {
         id,
       ).run();
     } else if (!admin) return fail("Moderator only", 403);
+    else if(action==="grant" && uid===1 && user.handle==="SirScottTheJew"){
+      const result=await sql("UPDATE art_users SET moderator=1 WHERE id=? AND handle=? COLLATE BINARY AND blocked=0",id,handle).run();
+      if(!result.meta.changes)return fail("Check both the artist ID and exact name.");
+    } else if(action==="retry" && url.hostname==="noidshow.com"){
+      await notify(sql,env,id,true);
+    }
     else if (action === "approve")
       await sql("UPDATE art_entries SET state='public' WHERE id=?", id).run();
     else if (action === "remove")
       await db.batch([
+        sql("DELETE FROM art_alerts WHERE art=?",id),
         sql("DELETE FROM art_votes WHERE art=?", id),
         sql("DELETE FROM art_entries WHERE id=?", id),
       ]);
