@@ -188,12 +188,26 @@ jobs:
           const headers={Authorization:'Bearer '+process.env.ADMIN};
           const identity=await fetch('https://mcp.noidshow.com/admin/identity',{headers});
           assert.equal(identity.status,200);
-          const state=await identity.json();
-          console.log('IDENTITY_STATE',JSON.stringify({paired:state.paired,verified:state.verified}));
-          const recovery=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-recovery'})});
-          assert.equal(recovery.status,200);
-          const found=await recovery.json();
-          console.log('PAIRING_RECOVERY',JSON.stringify({found:found.found,ambiguous:found.ambiguous}));
+          let state=await identity.json();
+          if(!state.paired){
+            assert.equal(state.pairCodeConfigured,true,'Production pairing secret is not configured');
+            const paired=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'pair'})});
+            assert.equal(paired.status,200,'Server-side pairing failed');
+            const result=await paired.json();
+            assert.equal(result.paired,true,'Pairing did not complete');
+            assert.equal(result.verified,true,'Pairing identity verification failed');
+          }
+          for(let session=0;session<2;session++){
+            const verified=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'verify'})});
+            assert.equal(verified.status,200,'Persistent identity check failed in session '+(session+1));
+            const result=await verified.json();
+            assert.equal(result.paired,true);
+            assert.equal(result.verified,true);
+          }
+          state=await (await fetch('https://mcp.noidshow.com/admin/identity',{headers})).json();
+          assert.equal(state.paired,true);
+          assert.equal(state.verified,true);
+          console.log('PERSISTENT_IDENTITY_REUSE_PASS',JSON.stringify({paired:state.paired,verified:state.verified,hasSenderToken:state.hasSenderToken}));
           const directory=await fetch('https://mcp.noidshow.com/admin/directory',{headers});
           assert.equal(directory.status,200);
           JS
