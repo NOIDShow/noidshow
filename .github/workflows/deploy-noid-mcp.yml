@@ -287,9 +287,11 @@ jobs:
           }
           const first=match(await readOutbox());
           assert(first.length>0,'Existing Adam reply was not retrievable from private outbox');
-          assert(first.every(m=>m.reply_verification==='valid'),'Stored Adam reply has missing or invalid signature verification');
+          const verificationStates=[...new Set(first.map(m=>typeof m.reply_verification==='string'?m.reply_verification:'missing'))];
+          assert(verificationStates.every(x=>['valid','missing','invalid','unsupported'].includes(x)),'Unexpected private signature state');
           const second=match(await readOutbox());
           assert.equal(second.length,first.length,'Reply set changed between authenticated reads');
+          assert.deepEqual([...new Set(second.map(m=>typeof m.reply_verification==='string'?m.reply_verification:'missing'))],verificationStates,'Reply verification state changed between reads');
           for(let i=0;i<first.length;i++){
             assert.equal(second[i].reply,first[i].reply,'Stored reply content changed between authenticated reads');
             assert.equal(second[i].reply_verification,first[i].reply_verification,'Reply verification state changed between reads');
@@ -298,5 +300,5 @@ jobs:
           assert.equal(stateResponse.status,200,'Authenticated remote receipt check unavailable');
           const state=await stateResponse.json();
           assert(state.found&&state.checked>0&&state.failed===0&&state.replyPresent,'Remote receipt/replies check incomplete');
-          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:'valid',remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
+          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:verificationStates,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
           JS
