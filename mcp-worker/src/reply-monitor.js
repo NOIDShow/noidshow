@@ -97,32 +97,26 @@ function shapePaths(value,path="",depth=0,out=[]){
  const entries=Array.isArray(value)?value.slice(0,3).map((x,i)=>[String(i),x]):Object.entries(value).slice(0,50);
  for(const [key,item] of entries){
   const child=path?path+"."+key:key;
-  out.push({path:child,type:valueType(item),});
+  out.push({path:child,type:valueType(item)});
   if(item&&typeof item==="object")shapePaths(item,child,depth+1,out);
   if(out.length>=120)break;
  }
  return out;
-}
-function normalizedKey(doc){
- const record=keyRecord(doc);
- if(!record)return null;
- const algorithm=getKeyDocumentField(record,["algorithm","alg"]);
- const publicKey=getKeyDocumentField(record,["publicKey","public_key","public_key_bytes","key"]);
- const jwk=getKeyDocumentField(record,["jwk"]);
- const kid=getKeyDocumentField(record,["kid","keyId","key_id","id"]);
- const issuer=getKeyDocumentField(record,["issuer","iss","url"]);
- return {algorithm,publicKey:publicKey??jwk,kid,issuer};
 }
 export async function inspectReplySignature(result,verification,endpoint){
  const proof=extractSignature(result);
  const keyRead=await readKeyDocument(verification,endpoint);
  const rawKey=keyRead.document;
  const record=keyRecord(rawKey),normalized=normalizedKey(rawKey);
+ const textDocuments=parseContentJson(result);
+ const signedEnvelope=textDocuments.find(x=>typeof x.signed_by==="string"&&typeof x.signature==="string")||null;
+ const signs=record?.signs;
+ const publicSigningDescription=typeof signs==="string"?signs.slice(0,300):Array.isArray(signs)?signs.filter(x=>typeof x==="string").slice(0,5):null;
  const contentShapes=(Array.isArray(result?.content)?result.content:[]).map(item=>{
   const parsed=typeof item?.text==="string"?(()=>{try{return JSON.parse(item.text)}catch{return null}})():null;
   const sig=parsed&&typeof parsed==="object"?parsed.signature:null;
   const signedBy=parsed&&typeof parsed==="object"?parsed.signed_by:null;
-  return {type:typeof item?.type==="string"?item.type:null,textPresent:typeof item?.text==="string",textLength:typeof item?.text==="string"?item.text.length:null,textJsonFields:keyNames(parsed),textJsonShape:shapePaths(parsed),signatureType:valueType(sig),signatureFields:keyNames(sig),signedByType:valueType(signedBy),resultsType:valueType(parsed?.results),resultsLength:Array.isArray(parsed?.results)?parsed.results.length:null};
+  return {type:typeof item?.type==="string"?item.type:null,textPresent:typeof item?.text==="string",textJsonFields:keyNames(parsed),textJsonShape:shapePaths(parsed),signatureType:valueType(sig),signatureFields:keyNames(sig),signedByType:valueType(signedBy),signedByEd25519:typeof signedBy==="string"&&signedBy.startsWith("ed25519:"),resultsType:valueType(parsed?.results),resultsLength:Array.isArray(parsed?.results)?parsed.results.length:null};
  });
  return {
   proofPresent:!!proof,
@@ -144,7 +138,10 @@ export async function inspectReplySignature(result,verification,endpoint){
   keyIdPresent:typeof normalized?.kid==="string",
   keyIssuerPresent:typeof normalized?.issuer==="string",
   publicKeyPresent:typeof normalized?.publicKey==="string"||!!(normalized?.publicKey&&typeof normalized.publicKey==="object"),
-  publicKeyType:typeof normalized?.publicKey
+  publicKeyType:typeof normalized?.publicKey,
+  keyFingerprintMatchesSigner:!!(signedEnvelope&&typeof record?.fingerprint==="string"&&record.fingerprint===signedEnvelope.signed_by),
+  keyServerMatchesEnvelope:!!(signedEnvelope&&typeof record?.server==="string"&&record.server===signedEnvelope.server),
+  publicSigningDescription
  };
 }
 async function keyDocument(verification,endpoint){
