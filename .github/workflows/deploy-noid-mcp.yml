@@ -211,6 +211,24 @@ jobs:
               assert.equal(recovery.status,200,'Read-only pairing recovery check unavailable');
               const candidate=await recovery.json();
               console.log('PAIRING_RECOVERY_DIAGNOSTIC_SAFE',JSON.stringify({found:candidate.found===true,ambiguous:candidate.ambiguous===true,redemptionAttempted:false}));
+              if(!state.pairRetryAttempted){
+                const retry=await fetch(identityUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'retry-pair'})});
+                const retryResult=await retry.json();
+                console.log('GUARDED_PAIR_RETRY_RESULT_SAFE',JSON.stringify({status:retry.status,paired:retryResult.paired===true,verified:retryResult.verified===true,reason:retryResult.reason||null,secretPrinted:false}));
+                assert.equal(retry.status,200,'The single guarded pairing attempt did not complete');
+                assert.equal(retryResult.paired,true);
+                assert.equal(retryResult.verified,true);
+                for(let session=0;session<2;session++){
+                  const verified=await fetch(identityUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'verify'})});
+                  assert.equal(verified.status,200,'Persistent identity check failed in session '+(session+1));
+                  const result=await verified.json();
+                  assert.equal(result.paired,true);
+                  assert.equal(result.verified,true);
+                }
+                console.log('PERSISTENT_IDENTITY_REUSE_PASS',JSON.stringify({paired:true,verified:true,independentSessions:2}));
+              }else{
+                console.log('GUARDED_PAIR_RETRY_ALREADY_CONSUMED_SAFE',JSON.stringify({state:state.state}));
+              }
             }
             console.log('PERSISTENT_IDENTITY_REQUIRES_MANUAL_REVIEW_SAFE',JSON.stringify({state:state.state,paired:false,verified:false,pairCodeConfigured:state.pairCodeConfigured}));
           }else if(state.pairCodeConfigured){
