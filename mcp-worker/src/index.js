@@ -244,6 +244,21 @@ export default {
  if(request.method!=="POST")return new Response("Method not allowed",{status:405});
  let action;try{action=(await request.json()).action}catch{return Response.json({error:"Invalid request"},{status:400})}
  try{
+  if(action==="check-whoami"){
+   let connection;
+   try{
+    connection=await connectClanker("adam");
+    const available=connection.tools.some(t=>t.name==="whoami");
+    if(!available)return Response.json({available:false,ok:false,personIdPresent:false,matchesStoredIdentity:false},{headers:{"Cache-Control":"no-store"}});
+    const result=await connection.callTool("whoami",{});
+    const data=extractToolData(result);
+    const remoteId=findString(data,["person_id","personId","user_id","userId"])||(typeof data?.person?.id==="string"?data.person.id:null)||(typeof data?.user?.id==="string"?data.user.id:null);
+    const identity=await identityStore(inbox,"get",{target:"adam"});
+    return Response.json({available:true,ok:!result.isError,personIdPresent:!!remoteId,storedPersonIdPresent:!!identity?.person_id,matchesStoredIdentity:!!remoteId&&!!identity?.person_id&&remoteId===identity.person_id},{headers:{"Cache-Control":"no-store"}});
+   }catch{
+    return Response.json({available:true,ok:false,personIdPresent:false,matchesStoredIdentity:false},{headers:{"Cache-Control":"no-store"}});
+   }finally{connection?.close()}
+  }
   if(action==="check-recovery"){
    const r=await inbox.fetch("https://internal/identity/recovery",{method:"POST",body:JSON.stringify({target:"adam"})}).then(r=>r.json());
    return Response.json({found:!!r.candidate,ambiguous:!!r.ambiguous},{headers:{"Cache-Control":"no-store"}});
