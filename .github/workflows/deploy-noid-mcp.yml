@@ -329,5 +329,5 @@ jobs:
           assert.equal(stateResponse.status,200,'Authenticated remote receipt check unavailable');
           const state=await stateResponse.json();
           assert(state.found&&state.checked>0&&state.failed===0&&state.replyPresent,'Remote receipt/replies check incomplete');
-          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:verificationStates,remoteSignatureChecks:state.signatureChecks,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
+          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:verificationStates,remoteSignatureChecks:state.signatureChecks,senderTokenRecovered:state.senderTokenRecovered===true,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
           JS
