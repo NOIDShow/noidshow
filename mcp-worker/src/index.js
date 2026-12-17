@@ -310,6 +310,7 @@ export default {
  const list=await (await inbox.fetch("https://internal/outbox/list")).json();
  const items=(list.messages||[]).filter(m=>m.target==="adam"&&m.created>=Date.parse("2026-12-14T08:00:00Z")&&m.created<Date.parse("2026-12-15T08:00:00Z"));
  let checked=0,failed=0,replyPresent=items.some(m=>!!m.reply),changed=false,unclassified=false;
+ const signatureChecks=[];
  for(const item of items){
   if(!item.receipt_id){failed++;continue}
   let c;
@@ -321,13 +322,18 @@ export default {
    if(status.isError)throw Error("Status failed");
    const replies=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity));
    if(replies.isError)throw Error("Replies failed");
-   const reply=findString(extractToolData(status),["reply","answer","response"])||findString(extractToolData(replies),["reply","answer","response"]);
+   const startResult=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;
+   const verificationInfo=startResult?extractToolData(startResult)?.verification:null;
+   const statusSignature=await verifyReplySignature(status,verificationInfo,c.endpoint);
+   const repliesSignature=await verifyReplySignature(replies,verificationInfo,c.endpoint);
+   signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing"});
+   const reply=extractReply(extractToolData(status))||extractReply(extractToolData(replies));
    replyPresent=replyPresent||!!reply;
    if(reply&&reply!==item.reply){changed=true;if(!/Clanker here - Adam.s agent|Clanker, Adam.s agent/i.test(reply))unclassified=true;}
    checked++;
   }catch{failed++}finally{c?.close()}
  }
- return Response.json({checked,failed,replyPresent,changed,unclassified,found:items.length>0},{headers:{"Cache-Control":"no-store"}});
+ return Response.json({checked,failed,replyPresent,changed,unclassified,found:items.length>0,signatureChecks},{headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname==="/admin/outbox/recheck"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
