@@ -1,4 +1,5 @@
 import {directoryFailure} from "./directory.js";
+import {createLoginCode,digestLoginCode} from "./admin-auth.js";
 import {pairingCandidates} from "./pairing-recovery.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -158,7 +159,7 @@ export default {
    if(env.CLANKER_ADAM_PAIR_CODE){
     try{
      const identity=await identityStore(inbox,"get",{target:"adam"});
-     if(!identity?.key)await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID");
+     if(!identity?.key&&!["pairing","uncertain"].includes(identity?.state))await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID");
     }catch{}
    }
    await pollReplyNotifications(env,inbox);
@@ -172,6 +173,34 @@ export default {
  if(u.pathname==="/.well-known/key"){
  if(request.method!=="GET")return new Response("Method not allowed",{status:405});
  return signing(env).fetch("https://internal/key");
+ }
+ if(u.pathname==="/auth/request"){
+  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
+  if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||!env.REPLY_EMAIL)return Response.json({error:"Private sign-in is unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
+  const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
+  const code=createLoginCode(),codeHash=await digestLoginCode(code);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown",ipHash=await digestLoginCode(ip);
+  const issued=await inbox.fetch("https://internal/auth/issue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codeHash,ipHash,expires:Date.now()+10*60*1000})}).then(r=>r.json());
+  if(issued.allowed){
+   const link="https://producers.noidshow.com/clanker-login.html#"+code;
+   try{
+    await env.REPLY_EMAIL.send({to:"noidpod@gmail.com",from:"clanker-alerts@notify.noidshow.com",subject:"NO ID Producer HQ sign-in link",text:"A sign-in link was requested for the NO ID Clanker communications console.\n\nOpen this one-time link within 10 minutes:\n"+link+"\n\nIf you did not request it, ignore this message."});
+   }catch{
+    await inbox.fetch("https://internal/auth/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codeHash})});
+    return Response.json({error:"Private sign-in is temporarily unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
+   }
+  }
+  return Response.json({requested:true},{headers:{"Cache-Control":"no-store"}});
+ }
+ if(u.pathname==="/auth/redeem"){
+  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
+  let body;try{body=await request.json()}catch{return Response.json({valid:false},{status:401,headers:{"Cache-Control":"no-store"}})}
+  if(typeof body?.code!=="string"||body.code.length<40||body.code.length>100)return Response.json({valid:false},{status:401,headers:{"Cache-Control":"no-store"}});
+  const codeHash=await digestLoginCode(body.code);
+  const inbox=env.INBOX?.get(env.INBOX.idFromName("noid-inbox"));
+  if(!inbox)return Response.json({valid:false},{status:503,headers:{"Cache-Control":"no-store"}});
+  const result=await inbox.fetch("https://internal/auth/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codeHash})}).then(r=>r.json());
+  return Response.json({valid:result.valid===true},{status:result.valid?200:401,headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname.startsWith("/admin/")){
  if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||!constantTimeBearer(request.headers.get("Authorization"),env.INBOX_ADMIN_TOKEN))return new Response("Not found",{status:404});
@@ -330,7 +359,7 @@ export default {
  return transport.handleRequest(request);
 }};
 export class Inbox {
- constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT); CREATE TABLE IF NOT EXISTS reply_monitor (message_id TEXT NOT NULL, reply_hash TEXT NOT NULL, verification TEXT NOT NULL, notification_status TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(message_id,reply_hash))");}
+ constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT); CREATE TABLE IF NOT EXISTS reply_monitor (message_id TEXT NOT NULL, reply_hash TEXT NOT NULL, verification TEXT NOT NULL, notification_status TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(message_id,reply_hash)); CREATE TABLE IF NOT EXISTS auth_challenges (code_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS auth_rate (bucket TEXT PRIMARY KEY, hour INTEGER NOT NULL, count INTEGER NOT NULL)");}
  async keys(){
  return this.ctx.blockConcurrencyWhile(async()=>{
  let stored=await this.ctx.storage.get("signing-key-v1");
@@ -345,6 +374,32 @@ export class Inbox {
  async fetch(request){
  const path=new URL(request.url).pathname, now=Date.now();
  const json=x=>Response.json(x,{headers:{"Cache-Control":"no-store"}});
+ if(path==="/auth/issue"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({allowed:false})}
+  if(!/^[a-f0-9]{64}$/.test(a.codeHash||"")||!/^[a-f0-9]{64}$/.test(a.ipHash||"")||!Number.isSafeInteger(a.expires)||a.expires<=now||a.expires>now+10*60*1000)return json({allowed:false});
+  const hour=Math.floor(now/3600000);
+  this.sql.exec("DELETE FROM auth_rate WHERE hour<?",hour-1);
+  const ipBucket=hour+":ip:"+a.ipHash,globalBucket=hour+":global";
+  const ipCount=this.sql.exec("SELECT count FROM auth_rate WHERE bucket=?",ipBucket).toArray()[0]?.count||0;
+  const globalCount=this.sql.exec("SELECT count FROM auth_rate WHERE bucket=?",globalBucket).toArray()[0]?.count||0;
+  if(ipCount>=3||globalCount>=20)return json({allowed:false});
+  this.sql.exec("INSERT INTO auth_rate(bucket,hour,count) VALUES (?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1",ipBucket,hour);
+  this.sql.exec("INSERT INTO auth_rate(bucket,hour,count) VALUES (?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1",globalBucket,hour);
+  this.sql.exec("INSERT OR REPLACE INTO auth_challenges(code_hash,expires) VALUES (?,?)",a.codeHash,a.expires);
+  return json({allowed:true});
+ }
+ if(path==="/auth/revoke"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({ok:false})}
+  if(typeof a.codeHash==="string")this.sql.exec("DELETE FROM auth_challenges WHERE code_hash=?",a.codeHash);
+  return json({ok:true});
+ }
+ if(path==="/auth/redeem"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({valid:false})}
+  if(!/^[a-f0-9]{64}$/.test(a.codeHash||""))return json({valid:false});
+  const row=this.sql.exec("SELECT expires FROM auth_challenges WHERE code_hash=?",a.codeHash).toArray()[0];
+  this.sql.exec("DELETE FROM auth_challenges WHERE code_hash=?",a.codeHash);
+  return json({valid:!!row&&row.expires>now});
+ }
  if(path==="/directory/check"){
   if(request.method==="GET")return json(await this.ctx.storage.get("directory-check")||{ok:false,checked_at:null});
   if(request.method==="POST"){
