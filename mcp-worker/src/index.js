@@ -116,7 +116,7 @@ async function pollReplyNotifications(env,inbox){
   let c;
   try{
    c=await connectClanker(item.target);
-   const identity=await identityStore(inbox,"get",{target:item.target});
+   let identity=await identityStore(inbox,"get",{target:item.target});
    const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
    if(!statusTool||!repliesTool)continue;
    const statusResult=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
