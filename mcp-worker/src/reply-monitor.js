@@ -40,3 +40,11 @@ export async function replyDigest(text){
  const bytes=await crypto.subtle.digest("SHA-256",encoder.encode(text));
  return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
 }
+
+export function replyNotificationDecision({verification,baseline=false,previousStatus=null}={}){
+ if(verification!=="valid")return {notify:false,status:"unverified"};
+ if(previousStatus==="sent")return {notify:false,status:"sent"};
+ if(previousStatus==="pending")return {notify:true,status:"pending"};
+ if(previousStatus==="unverified")return {notify:true,status:"pending"};
+ return baseline?{notify:false,status:"sent"}:{notify:true,status:"pending"};
+}
