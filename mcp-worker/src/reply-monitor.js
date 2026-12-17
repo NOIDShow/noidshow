@@ -56,19 +56,31 @@ async function readKeyDocument(verification,endpoint){
   try{const u=new URL(value,endpoint);if(u.protocol==="https:"&&u.origin===new URL(endpoint).origin)candidates.push(u.toString())}catch{}
  }
  try{const base=new URL(endpoint);candidates.push(new URL(".well-known/key",base.href.endsWith("/")?base.href:base.href+"/").toString())}catch{}
- const attempts=[];
- for(const candidate of [...new Set(candidates)]){
-  let path="/";
-  try{path=new URL(candidate).pathname}catch{}
+ const attempts=[],queue=[...new Set(candidates)],seen=new Set();
+ while(queue.length&&attempts.length<6){
+  const candidate=queue.shift();if(seen.has(candidate))continue;seen.add(candidate);
+  let path="/";try{path=new URL(candidate).pathname}catch{}
   try{
-   const r=await fetch(candidate,{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(5000)});
+   const r=await fetch(candidate,{headers:{Accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(5000)});
    const contentType=r.headers.get("content-type")||"";
+   if(r.status>=300&&r.status<400){
+    const location=r.headers.get("location");
+    let redirectSameOrigin=false,redirectPath=null;
+    if(location){
+     try{const target=new URL(location,candidate);redirectSameOrigin=target.protocol==="https:"&&target.origin===new URL(endpoint).origin;redirectPath=target.pathname;if(redirectSameOrigin)queue.push(target.toString())}catch{}
+    }
+    attempts.push({path,status:r.status,contentType,redirectSameOrigin,redirectPath});
+    continue;
+   }
    if(!r.ok){attempts.push({path,status:r.status,contentType,json:false});continue}
    let doc;
    try{doc=await r.json()}catch{attempts.push({path,status:r.status,contentType,json:false});continue}
    attempts.push({path,status:r.status,contentType,json:true,fields:keyNames(doc)});
    if(doc&&typeof doc==="object")return {document:doc,attempts};
-  }catch(error){attempts.push({path,error:error?.name==="AbortError"?"timeout":"fetch-or-parse-error"})}
+  }catch(error){
+   const code=typeof error?.cause?.code==="string"?error.cause.code:null;
+   attempts.push({path,error:error?.name==="AbortError"?"timeout":error?.name||"fetch-error",causeCode:code});
+  }
  }
  return {document:null,attempts};
 }
@@ -85,7 +97,7 @@ function shapePaths(value,path="",depth=0,out=[]){
  const entries=Array.isArray(value)?value.slice(0,3).map((x,i)=>[String(i),x]):Object.entries(value).slice(0,50);
  for(const [key,item] of entries){
   const child=path?path+"."+key:key;
-  out.push({path:child,type:valueType(item),length:typeof item==="string"?item.length:Array.isArray(item)?item.length:undefined});
+  out.push({path:child,type:valueType(item),});
   if(item&&typeof item==="object")shapePaths(item,child,depth+1,out);
   if(out.length>=120)break;
  }
