@@ -32,7 +32,7 @@ test("new replies alert with their signature status and deduplicate",()=>{
 test("finds signed envelopes nested in MCP metadata without reading text content",async()=>{
  const proof={algorithm:"Ed25519",kid:"fixture-key",payload:"{}",signature:"AA"};
  const result={content:[{type:"text",text:"private reply body"}],_meta:{"askmyclanker/result":{signed:proof}}};
- assert.equal(extractSignature(result),proof);
+ assert.deepEqual(extractSignature(result),proof);
  const shape=await inspectReplySignature(result,{algorithm:"Ed25519",key:"https://example.test/key"},"https://askmyclanker.com/adam");
  assert.equal(shape.proofPresent,true);
  assert.deepEqual(shape.proofFields,["algorithm","kid","payload","signature"]);
