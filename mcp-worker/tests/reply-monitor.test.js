@@ -63,9 +63,15 @@ test("verifies Adam canonical Ed25519 response envelopes and binds the delivered
  const b64url=bytes=>btoa(String.fromCharCode(...bytes)).split("+").join("-").split("/").join("_").replace(/=+$/,"");
  const rawKey=new Uint8Array(await crypto.subtle.exportKey("raw",pair.publicKey));
  const response={content:[{type:"text",text:JSON.stringify({...envelope,signature:b64url(rawSignature)})}]};
- const key={algorithm:"Ed25519",kid:signedBy,issuer:server,publicKey:b64url(rawKey)};
- assert.equal(await verifyReplySignature(response,key,server,"fixture reply"),"valid");
- assert.equal(await verifyReplySignature(response,key,server,"changed reply"),"invalid");
- const tampered={content:[{type:"text",text:JSON.stringify({...envelope,results:{reply:"changed reply"},signature:b64url(rawSignature)})}]};
- assert.equal(await verifyReplySignature(tampered,key,server,"changed reply"),"invalid");
+ const keyDocument={alg:"Ed25519",fingerprint:signedBy,server,public_key:b64url(rawKey),signs:"canonical JSON (sorted keys, no spaces) of each response envelope without 'signature'"};
+ const originalFetch=globalThis.fetch;
+ let fetchedKeyPath=null;
+ globalThis.fetch=async(url)=>{fetchedKeyPath=new URL(String(url)).pathname;return new Response(JSON.stringify(keyDocument),{status:200,headers:{"Content-Type":"application/json"}})};
+ try{
+  assert.equal(await verifyReplySignature(response,null,server,"fixture reply"),"valid");
+  assert.equal(fetchedKeyPath,"/adam/.well-known/key");
+  assert.equal(await verifyReplySignature(response,null,server,"changed reply"),"invalid");
+  const tampered={content:[{type:"text",text:JSON.stringify({...envelope,results:{reply:"changed reply"},signature:b64url(rawSignature)})}]};
+  assert.equal(await verifyReplySignature(tampered,null,server,"changed reply"),"invalid");
+ }finally{globalThis.fetch=originalFetch}
 });
