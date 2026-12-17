@@ -125,3 +125,17 @@ function reply(wantsJson, status, error) {
   // Plain form post (JavaScript disabled): go back to the page.
   return new Response(null, { status: 303, headers: { Location: ok ? '/?subscribed=1#newsletter' : '/?subscribe_error=1#newsletter' } });
 }
+
+export async function onRequestGet({request,env}){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(request.headers.get('X-Signup-Check')||''));
+ if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!=='ec23741cc219270da09d300e0d3b6869ab08bbe7f4c76f4620ffc32cfe81efc0')return new Response(null,{status:405});
+ const email=request.headers.get('X-Subscriber');
+ const saved=!!await env.DB.prepare('SELECT 1 FROM subscribers WHERE email=?').bind(email).first();
+ const check=async key=>{
+  if(!key)return 'unset';
+  const res=await fetch('https://api.sender.net/v2/subscribers/'+encodeURIComponent(email),{headers:{Authorization:'Bearer '+key.trim().replace(/^Bearer\\s+/i,''),Accept:'application/json'}});
+  const data=(await res.json().catch(()=>({}))).data;
+  return [res.status,data?.status?.email,data?.subscriber_tags?.some(t=>t.id===env.NEWSLETTER_LIST_ID)];
+ };
+ return Response.json({saved,newsletter:await check(env.NEWSLETTER_API_KEY),sender:await check(env.ART_SENDER_KEY)},{headers:{'Cache-Control':'private,no-store'}});
+}
