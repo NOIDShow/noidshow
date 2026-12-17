@@ -139,10 +139,10 @@ async function pollReplyNotifications(env,inbox){
    if(!env.REPLY_EMAIL)continue;
    await env.REPLY_EMAIL.send({
     to:"noidpod@gmail.com",
-    from:"clanker-alerts@noidshow.com",
+    from:"clanker-alerts@notify.noidshow.com",
     subject:"NO ID Clanker reply",
     text:"A new reply arrived through the NO ID Clanker console.\n\nReply signature status: "+verification+".\n\n"+reply+"\n\nOpen Producers HQ to review the verified record.",
-    headers:{"Message-ID":"<noid-clanker-"+hash+"@noidshow.com>"}
+    headers:{"Message-ID":"<noid-clanker-"+hash+"@notify.noidshow.com>"}
    });
    await inbox.fetch("https://internal/reply-monitor/mark-sent",{method:"POST",body:JSON.stringify({id:item.id,hash})});
   }catch{}finally{c?.close()}
