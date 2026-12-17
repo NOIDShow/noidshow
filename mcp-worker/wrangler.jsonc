@@ -8,7 +8,7 @@
   "send_email": [{
     "name": "REPLY_EMAIL",
     "destination_address": "noidpod@gmail.com",
-    "allowed_sender_addresses": ["clanker-alerts@noidshow.com"]
+    "allowed_sender_addresses": ["clanker-alerts@notify.noidshow.com"]
   }],
   "durable_objects": {"bindings":[{"name":"INBOX","class_name":"Inbox"}]},
   "migrations": [{"tag":"inbox-v1","new_sqlite_classes":["Inbox"]}]
