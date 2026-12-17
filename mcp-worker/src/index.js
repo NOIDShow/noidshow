@@ -106,15 +106,23 @@ function server(env,request){
 }
 function constantTimeBearer(value,token){return value==="Bearer "+token}
 async function pollReplyNotifications(env,inbox){
+ const rows=await inbox.fetch("https://internal/outbox/monitor-list").then(r=>r.json());
+ const messages=(rows.messages||[]).filter(item=>item.receipt_id);
+ if(!messages.length)return;
+ const identities=new Map();
+ for(const item of messages){
+  if(identities.has(item.target))continue;
+  const identity=await identityStore(inbox,"get",{target:item.target});
+  if(!identity?.key)return;
+  identities.set(item.target,identity);
+ }
  const first=await inbox.fetch("https://internal/reply-monitor/begin",{method:"POST"}).then(r=>r.json());
  const baseline=!!first.baseline;
- const rows=await inbox.fetch("https://internal/outbox/monitor-list").then(r=>r.json());
- for(const item of rows.messages||[]){
-  if(!item.receipt_id)continue;
+ for(const item of messages){
   let c;
   try{
    c=await connectClanker(item.target);
-   const identity=await identityStore(inbox,"get",{target:item.target});
+   const identity=identities.get(item.target);
    const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
    if(!statusTool||!repliesTool)continue;
    const statusResult=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
