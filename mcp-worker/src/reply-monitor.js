@@ -42,8 +42,8 @@ export async function replyDigest(text){
 }
 
 export function replyNotificationDecision({verification,baseline=false,previousStatus=null}={}){
- if(verification!=="valid")return {notify:false,status:"unverified"};
  if(previousStatus==="sent")return {notify:false,status:"sent"};
+ if(verification!=="valid")return {notify:false,status:"unverified"};
  if(previousStatus==="pending")return {notify:true,status:"pending"};
  if(previousStatus==="unverified")return {notify:true,status:"pending"};
  return baseline?{notify:false,status:"sent"}:{notify:true,status:"pending"};
