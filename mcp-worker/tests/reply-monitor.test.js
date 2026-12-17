@@ -49,6 +49,6 @@ test("shape diagnostics inspect JSON text fields without returning text",async()
  const shape=await inspectReplySignature(result,null,"https://askmyclanker.com/adam");
  assert.equal(shape.contentShapes[0].textPresent,true);
  assert(shape.contentShapes[0].textJsonFields.includes("signature"));
- assert.deepEqual(shape.contentShapes[0].textJsonSignatureFields,["algorithm","kid","payload","signature"]);
+ assert.deepEqual(shape.contentShapes[0].signatureFields,["algorithm","kid","payload","signature"]);
  assert.equal(JSON.stringify(shape).includes("private fixture"),false);
 });
