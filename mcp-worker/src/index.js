@@ -6,6 +6,7 @@ import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import {checkDirectory} from "./directory.js";
 import {signatureDocumentation,signatureVerifierSource} from "./signature-doc.js";
+import {extractReply,replyDigest,verifyReplySignature} from "./reply-monitor.js";
 import {browseCatalog,collectionInfo,catalogItem,paginateWords,collectionId} from "./catalog.js";
 import {identityStore,authenticatedArgs,redeemIdentity,verifyIdentity} from "./clanker-identity.js";
 import { connectClanker } from "./clanker-client.js";
@@ -104,6 +105,48 @@ function server(env,request){
  return s;
 }
 function constantTimeBearer(value,token){return value==="Bearer "+token}
+async function pollReplyNotifications(env,inbox){
+ const first=await inbox.fetch("https://internal/reply-monitor/begin",{method:"POST"}).then(r=>r.json());
+ const baseline=!!first.baseline;
+ const rows=await inbox.fetch("https://internal/outbox/monitor-list").then(r=>r.json());
+ for(const item of rows.messages||[]){
+  if(!item.receipt_id)continue;
+  let c;
+  try{
+   c=await connectClanker(item.target);
+   const identity=await identityStore(inbox,"get",{target:item.target});
+   const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
+   if(!statusTool||!repliesTool)continue;
+   const statusResult=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
+   if(statusResult.isError)continue;
+   const statusData=extractToolData(statusResult);
+   let reply=extractReply(statusData),replyResult=reply?statusResult:null;
+   const repliesResult=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity));
+   if(!repliesResult.isError){
+    const replyData=extractToolData(repliesResult);
+    const fromReplies=extractReply(replyData);
+    if(fromReplies){reply=fromReplies;replyResult=repliesResult}
+   }
+   if(!reply)continue;
+   const startResult=c.tools.some(t=>t.name==="start_here")?extractToolData(await c.callTool("start_here",{})):null;
+   const verification=await verifyReplySignature(replyResult,startResult?.verification,c.endpoint);
+   const remoteStatus=findString(statusData,["status"]);
+   await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:"answered",remote_status:remoteStatus,reply,error:null})});
+   const hash=await replyDigest(reply);
+   const claim=await inbox.fetch("https://internal/reply-monitor/claim",{method:"POST",body:JSON.stringify({id:item.id,hash,verification,baseline})}).then(r=>r.json());
+   if(!claim.notify)continue;
+   if(!env.REPLY_EMAIL)continue;
+   await env.REPLY_EMAIL.send({
+    to:"noidpod@gmail.com",
+    from:"clanker-alerts@noidshow.com",
+    subject:"NO ID Clanker reply",
+    text:"A new reply arrived through the NO ID Clanker console.\n\nReply signature status: "+verification+".\n\n"+reply+"\n\nOpen Producers HQ to review the verified record.",
+    headers:{"Message-ID":"<noid-clanker-"+hash+"@noidshow.com>"}
+   });
+   await inbox.fetch("https://internal/reply-monitor/mark-sent",{method:"POST",body:JSON.stringify({id:item.id,hash})});
+  }catch{}finally{c?.close()}
+ }
+}
 export default {
  async scheduled(controller,env,ctx){
   ctx.waitUntil((async()=>{
@@ -111,6 +154,7 @@ export default {
    let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
    catch(e){result={checked_at:new Date().toISOString(),ok:false,reason:directoryFailure(e)}}
    await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
+   await pollReplyNotifications(env,inbox);
   })());
  },
  async fetch(request,env){
@@ -134,7 +178,7 @@ export default {
  if(u.pathname==="/admin/outbox"&&request.method==="GET"){
  const response=await env.INBOX.get(env.INBOX.idFromName("noid-inbox")).fetch("https://internal/outbox/list");
  const rows=(await response.json()).messages||[];
- return Response.json({messages:rows.map(m=>({id:m.id,target:m.target,created_at:new Date(m.created).toISOString(),status:m.status,arguments:JSON.parse(m.arguments),receipt_id:m.receipt_id||null,remote_status:m.remote_status||null,reply:m.reply||null,error:m.error||null}))},{headers:{"Cache-Control":"no-store"}});
+ return Response.json({messages:rows.map(m=>({id:m.id,target:m.target,created_at:new Date(m.created).toISOString(),status:m.status,arguments:JSON.parse(m.arguments),receipt_id:m.receipt_id||null,remote_status:m.remote_status||null,reply:m.reply||null,reply_verification:m.reply_verification||null,error:m.error||null}))},{headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname==="/admin/directory"&&request.method==="GET"){
   const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
@@ -279,7 +323,7 @@ export default {
  return transport.handleRequest(request);
 }};
 export class Inbox {
- constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT)");}
+ constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT); CREATE TABLE IF NOT EXISTS reply_monitor (message_id TEXT NOT NULL, reply_hash TEXT NOT NULL, verification TEXT NOT NULL, notification_status TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(message_id,reply_hash))");}
  async keys(){
  return this.ctx.blockConcurrencyWhile(async()=>{
  let stored=await this.ctx.storage.get("signing-key-v1");
@@ -329,6 +373,26 @@ export class Inbox {
  }
  return json({error:"Invalid action"});
  }
+ if(path==="/reply-monitor/begin"&&request.method==="POST"){
+  const initialized=await this.ctx.storage.get("reply-monitor-initialized");
+  if(initialized)return json({baseline:false});
+  await this.ctx.storage.put("reply-monitor-initialized",true);return json({baseline:true});
+ }
+ if(path==="/outbox/monitor-list"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,target,status,receipt_id FROM outbound_messages WHERE receipt_id IS NOT NULL ORDER BY created DESC LIMIT 100").toArray()});
+ if(path==="/reply-monitor/claim"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({notify:false})}
+  if(typeof a.id!=="string"||typeof a.hash!=="string"||!["valid","invalid","missing","unsupported"].includes(a.verification))return json({notify:false});
+  const old=this.sql.exec("SELECT notification_status FROM reply_monitor WHERE message_id=? AND reply_hash=?",a.id,a.hash).toArray()[0];
+  if(old)return json({notify:old.notification_status==="pending"});
+  const state=a.baseline?"sent":"pending";
+  this.sql.exec("INSERT INTO reply_monitor(message_id,reply_hash,verification,notification_status,updated_at) VALUES (?,?,?,?,?)",a.id,a.hash,a.verification,state,now);
+  return json({notify:state==="pending"});
+ }
+ if(path==="/reply-monitor/mark-sent"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({ok:false})}
+  this.sql.exec("UPDATE reply_monitor SET notification_status='sent',updated_at=? WHERE message_id=? AND reply_hash=?",now,String(a.id),String(a.hash));
+  return json({ok:true});
+ }
  if(path==="/key"&&request.method==="GET"){
  const {publicKey}=await this.keys();
  return Response.json({issuer,algorithm:"Ed25519",kid:"noid-signing-v1",publicKey},{headers:{"Cache-Control":"public, max-age=300"}});
@@ -342,7 +406,7 @@ export class Inbox {
  return json({algorithm:"Ed25519",kid:"noid-signing-v1",signature:btoa(String.fromCharCode(...bytes)).split("+").join("-").split("/").join("_").replace(/=+$/,"")});
  }
  if(path==="/admin"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,created,payload,reply FROM messages ORDER BY created DESC LIMIT 100").toArray()});
- if(path==="/outbox/list"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,created,target,status,arguments,receipt_id,remote_status,reply,error FROM outbound_messages ORDER BY created DESC LIMIT 100").toArray()});
+ if(path==="/outbox/list"&&request.method==="GET")return json({messages:this.sql.exec("SELECT m.id,m.created,m.target,m.status,m.arguments,m.receipt_id,m.remote_status,m.reply,m.error,r.verification AS reply_verification FROM outbound_messages m LEFT JOIN reply_monitor r ON r.message_id=m.id ORDER BY m.created DESC LIMIT 100").toArray()});
  if(path==="/outbox/create"&&request.method==="POST"){
  let a;try{a=await request.json()}catch{return json({error:"Invalid JSON"})}
  const old=this.sql.exec("SELECT id,created,target,status,receipt_id,remote_status,error FROM outbound_messages WHERE idempotency_key=? OR fingerprint=? LIMIT 1",String(a.idempotency_key),String(a.fingerprint)).toArray()[0];
