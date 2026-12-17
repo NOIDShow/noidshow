@@ -189,10 +189,16 @@ jobs:
           const identity=await fetch('https://mcp.noidshow.com/admin/identity',{headers});
           assert.equal(identity.status,200);
           let state=await identity.json();
+          console.log('IDENTITY_STATE_SAFE',JSON.stringify({paired:state.paired,verified:state.verified,state:state.state,pairCodeConfigured:state.pairCodeConfigured,hasSenderToken:state.hasSenderToken}));
           if(!state.paired){
             assert.equal(state.pairCodeConfigured,true,'Production pairing secret is not configured');
+            assert(!['pairing','uncertain'].includes(state.state),'Pairing state requires review; another code redemption was blocked');
             const paired=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'pair'})});
-            assert.equal(paired.status,200,'Server-side pairing failed');
+            if(!paired.ok){
+              const after=await (await fetch('https://mcp.noidshow.com/admin/identity',{headers})).json();
+              console.log('PAIRING_FAILURE_SAFE',JSON.stringify({http_status:paired.status,state:after.state,paired:after.paired,verified:after.verified}));
+            }
+            assert.equal(paired.status,200,'Server-side pairing failed; see sanitized state above');
             const result=await paired.json();
             assert.equal(result.paired,true,'Pairing did not complete');
             assert.equal(result.verified,true,'Pairing identity verification failed');
