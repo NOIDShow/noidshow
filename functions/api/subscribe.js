@@ -51,13 +51,23 @@ async function subscribe(email, env, request) {
   const list = env.NEWSLETTER_LIST_ID;
 
   if (provider === 'sender') {
-    if (!env.DB || !key || !list) throw fail(503);
+    if (!env.DB) throw fail(503);
     let source = '/';
     try { source = new URL(request.headers.get('referer') || request.url).pathname; } catch {}
     await env.DB.prepare(
       'INSERT INTO subscribers (email, created_at, country, source) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(email) DO NOTHING'
     ).bind(email, new Date().toISOString(), request.cf?.country || null, source).run();
-    await syncSender(email, key, list);
+    // Prefer the newsletter credential. Fall back to the same Sender account
+    // only for missing or rejected credentials, never on ambiguous writes.
+    const clean = value => (value || '').trim().replace(/^Bearer\s+/i, '');
+    const primary = clean(key);
+    const backup = clean(env.ART_SENDER_KEY);
+    try {
+      await syncSender(email, primary || backup, list);
+    } catch (error) {
+      if (!primary || !backup || primary === backup || !/: (401|403)$/.test(error.message)) throw error;
+      await syncSender(email, backup, list);
+    }
     return;
   }
 
@@ -124,18 +134,4 @@ function reply(wantsJson, status, error) {
   }
   // Plain form post (JavaScript disabled): go back to the page.
   return new Response(null, { status: 303, headers: { Location: ok ? '/?subscribed=1#newsletter' : '/?subscribe_error=1#newsletter' } });
-}
-
-export async function onRequestGet({request,env}){
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(request.headers.get('X-Signup-Check')||''));
- if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!=='ec23741cc219270da09d300e0d3b6869ab08bbe7f4c76f4620ffc32cfe81efc0')return new Response(null,{status:405});
- const email=request.headers.get('X-Subscriber');
- const saved=!!await env.DB.prepare('SELECT 1 FROM subscribers WHERE email=?').bind(email).first();
- const check=async key=>{
-  if(!key)return 'unset';
-  const res=await fetch('https://api.sender.net/v2/subscribers/'+encodeURIComponent(email),{headers:{Authorization:'Bearer '+key.trim().replace(/^Bearer\\s+/i,''),Accept:'application/json'}});
-  const data=(await res.json().catch(()=>({}))).data;
-  return [res.status,data?.status?.email,data?.subscriber_tags?.some(t=>t.id===env.NEWSLETTER_LIST_ID)];
- };
- return Response.json({saved,newsletter:await check(env.NEWSLETTER_API_KEY),sender:await check(env.ART_SENDER_KEY)},{headers:{'Cache-Control':'private,no-store'}});
 }
