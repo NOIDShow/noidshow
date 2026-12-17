@@ -401,7 +401,8 @@ export default {
    await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:reply?"answered":remoteStatus||item.status,remote_status:remoteStatus,reply:reply||null,error:null})});
    if(reply){
     const hash=await replyDigest(reply);
-    await inbox.fetch("https://internal/reply-monitor/verification",{method:"POST",body:JSON.stringify({id:item.id,hash,verification})});
+    const persisted=await inbox.fetch("https://internal/reply-monitor/verification",{method:"POST",body:JSON.stringify({id:item.id,hash,verification})}).then(r=>r.json());
+    if(persisted.ok!==true)throw Error("Signature status persistence failed");
    }
    checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null,reply_verification:verification});
    c.close();
@@ -522,6 +523,8 @@ export class Inbox {
  if(path==="/reply-monitor/verification"&&request.method==="POST"){
   let a;try{a=await request.json()}catch{return json({ok:false})}
   if(typeof a.id!=="string"||typeof a.hash!=="string"||!/^[a-f0-9]{64}$/.test(a.hash)||!["valid","invalid","missing","unsupported"].includes(a.verification))return json({ok:false});
+  const exists=this.sql.exec("SELECT id FROM outbound_messages WHERE id=? AND target IN ('adam','robert')",a.id).toArray()[0];
+  if(!exists)return json({ok:false});
   const old=this.sql.exec("SELECT notification_status FROM reply_monitor WHERE message_id=? AND reply_hash=?",a.id,a.hash).toArray()[0];
   if(old)this.sql.exec("UPDATE reply_monitor SET verification=?,updated_at=? WHERE message_id=? AND reply_hash=?",a.verification,now,a.id,a.hash);
   else this.sql.exec("INSERT INTO reply_monitor(message_id,reply_hash,verification,notification_status,updated_at) VALUES (?,?,?,?,?)",a.id,a.hash,a.verification,"sent",now);
