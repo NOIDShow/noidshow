@@ -4,6 +4,13 @@ test("initialize and discover remote tools",async()=>{const methods=[];const f=a
 test("rejects arbitrary targets and redirects",async()=>{await assert.rejects(()=>connectClanker("https://example.com/mcp",async()=>{throw Error()}),/Unknown Clanker target/);await assert.rejects(()=>connectClanker("adam",async()=>new Response(null,{status:302,headers:{location:"https://example.com"}})),/redirected/)});
 test("rejects mismatched JSON-RPC IDs",async()=>{const f=async(_u,i)=>{const r=JSON.parse(i.body);if(r.method==="initialize")return response({jsonrpc:"2.0",id:r.id,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Adam"}}});if(r.method==="notifications/initialized")return response(null,{},202);return response({jsonrpc:"2.0",id:r.id+1,result:{tools:[]}})};await assert.rejects(()=>connectClanker("adam",f),/did not match/)});
 
-import {validateSendArguments,extractToolData,findString} from "../src/clanker-outbox.js";
+import {validateSendArguments,extractToolData,findString,extractSenderToken} from "../src/clanker-outbox.js";
 test("outbound validation enforces the discovered send schema",()=>{const tool={name:"send",inputSchema:{type:"object",required:["kind","body"],properties:{kind:{type:"string"},body:{type:"string"},contact_ok:{type:"boolean"}}}};assert.equal(validateSendArguments(tool,{kind:"note",body:"hello",contact_ok:false}).body,"hello");assert.throws(()=>validateSendArguments(tool,{kind:"note"}),/Required send field missing/);assert.throws(()=>validateSendArguments(tool,{kind:"bad",body:"hello"}),/Unsupported message kind/);assert.throws(()=>validateSendArguments(tool,{kind:"note",body:"hello",admin:true}),/Unsupported send field/);assert.throws(()=>validateSendArguments(tool,{kind:"note",body:"x".repeat(8001)}),/8000 characters/)});
 test("outbound receipt parsing extracts only identifiers and status fields",()=>{const value=extractToolData({content:[{text:'{"message_id":"receipt-1","sender_token":"secret-token","status":"received"}'}]});assert.equal(findString(value,["message_id"]),"receipt-1");assert.equal(findString(value,["sender_token"]),"secret-token");assert.equal(findString(value,["status"]),"received")});
+
+test("sender token extraction checks content, MCP metadata, and structured content",()=>{
+ assert.equal(extractSenderToken({content:[{text:'{"sender_token":"fixture-content-token"}'}]}),"fixture-content-token");
+ assert.equal(extractSenderToken({_meta:{"askmyclanker/sender":{"sender_token":"fixture-meta-token"}}}),"fixture-meta-token");
+ assert.equal(extractSenderToken({structuredContent:{senderToken:"fixture-structured-token"}}),"fixture-structured-token");
+ assert.equal(extractSenderToken({content:[{text:"no token"}]}),null);
+});
