@@ -16,14 +16,15 @@ test("deduplicates text by stable digest",async()=>{
  assert.equal(a,b);assert.notEqual(a,c);
 });
 
-test("only valid signatures can trigger private reply notifications",()=>{
- for(const verification of ["missing","invalid","unsupported"]){
-  assert.deepEqual(replyNotificationDecision({verification}),{notify:false,status:"unverified"});
+test("new replies alert with their signature status and deduplicate",()=>{
+ for(const verification of ["valid","missing","invalid","unsupported"]){
+  assert.deepEqual(replyNotificationDecision({verification}),{notify:true,status:"pending"});
  }
- assert.deepEqual(replyNotificationDecision({verification:"valid"}),{notify:true,status:"pending"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",baseline:true}),{notify:false,status:"sent"});
+ assert.deepEqual(replyNotificationDecision({verification:"missing",baseline:true}),{notify:false,status:"unverified"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"pending"}),{notify:true,status:"pending"});
+ assert.deepEqual(replyNotificationDecision({verification:"missing",previousStatus:"pending"}),{notify:true,status:"pending"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"sent"}),{notify:false,status:"sent"});
  assert.deepEqual(replyNotificationDecision({verification:"missing",previousStatus:"sent"}),{notify:false,status:"sent"});
- assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"unverified"}),{notify:true,status:"pending"});
+ assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"unverified"}),{notify:false,status:"unverified"});
 });
