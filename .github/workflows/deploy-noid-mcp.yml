@@ -265,16 +265,38 @@ jobs:
           ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
         run: node tests/live-remote-schemas.mjs
 
-      - name: Verify private reply state without disclosing content
+      - name: Verify private reply retrieval and stored signature result without disclosing content
         env:
           ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           assert(process.env.ADMIN,'Admin credential unavailable');
-          const r=await fetch('https://mcp.noidshow.com/admin/outbox/adam-reply-state',{headers:{Authorization:'Bearer '+process.env.ADMIN}});
-          assert.equal(r.status,200,'Authenticated reply check unavailable');
-          const s=await r.json();
-          console.log('ADAM_REPLY_STATE',JSON.stringify({found:s.found,checked:s.checked,failed:s.failed,replyPresent:s.replyPresent,changed:s.changed,unclassified:s.unclassified}));
-          assert(s.found&&s.checked>0&&s.failed===0,'Reply check incomplete');
+          const headers={Authorization:'Bearer '+process.env.ADMIN,Accept:'application/json'};
+          const base='https://mcp.noidshow.com/admin/outbox';
+          async function readOutbox(){
+            const r=await fetch(base,{headers,cache:'no-store'});
+            assert.equal(r.status,200,'Authenticated outbox retrieval failed');
+            const data=await r.json();
+            assert(Array.isArray(data.messages),'Outbox response malformed');
+            return data.messages;
+          }
+          const start=Date.parse('2026-12-14T08:00:00Z'),end=Date.parse('2026-12-15T08:00:00Z');
+          function match(rows){
+            return rows.filter(m=>m.target==='adam'&&Date.parse(m.created_at)>=start&&Date.parse(m.created_at)<end&&typeof m.reply==='string'&&m.reply.trim());
+          }
+          const first=match(await readOutbox());
+          assert(first.length>0,'Existing Adam reply was not retrievable from private outbox');
+          assert(first.every(m=>m.reply_verification==='valid'),'Stored Adam reply has missing or invalid signature verification');
+          const second=match(await readOutbox());
+          assert.equal(second.length,first.length,'Reply set changed between authenticated reads');
+          for(let i=0;i<first.length;i++){
+            assert.equal(second[i].reply,first[i].reply,'Stored reply content changed between authenticated reads');
+            assert.equal(second[i].reply_verification,first[i].reply_verification,'Reply verification state changed between reads');
+          }
+          const stateResponse=await fetch('https://mcp.noidshow.com/admin/outbox/adam-reply-state',{headers,cache:'no-store'});
+          assert.equal(stateResponse.status,200,'Authenticated remote receipt check unavailable');
+          const state=await stateResponse.json();
+          assert(state.found&&state.checked>0&&state.failed===0&&state.replyPresent,'Remote receipt/replies check incomplete');
+          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:'valid',remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
           JS
