@@ -29,9 +29,9 @@ export async function verifyIdentity(connect,target,identity){
  if(ids[0]!==ids[1]||(identity.person_id&&identity.person_id!==ids[0]))throw Error("Remote identity mismatch");
  return ids[0];
 }
-export async function redeemIdentity(connect,inbox,target,code,name){
+export async function redeemIdentity(connect,inbox,target,code,name,{retryUncertain=false}={}){
  if(!code)throw Error("Pairing code secret is unavailable");
- const claim=await identityStore(inbox,"claim",{target});
+ const claim=await identityStore(inbox,retryUncertain?"retry-claim":"claim",{target});
  if(!claim.claimed)throw Error("Pairing already exists or requires review");
  let c;
  try{
