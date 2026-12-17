@@ -269,6 +269,17 @@ export default {
    const state=await redeemIdentity(connectClanker,inbox,"adam",result.candidate,"NO ID");
    return Response.json({found:true,...state},{headers:{"Cache-Control":"no-store"}});
   }
+  if(action==="retry-pair"){
+   if(!env.CLANKER_ADAM_PAIR_CODE)return Response.json({paired:false,verified:false,state:"uncertain",reason:"configured-code-unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
+   const current=await identityStore(inbox,"get",{target:"adam"});
+   if(current.state!=="uncertain"||current.key||current.sender_token||current.person_id)return Response.json({paired:false,verified:false,state:current.state||"unpaired",reason:"state-not-eligible"},{status:409,headers:{"Cache-Control":"no-store"}});
+   try{
+    const result=await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID",{retryUncertain:true});
+    return Response.json(result,{headers:{"Cache-Control":"no-store"}});
+   }catch{
+    return Response.json({paired:false,verified:false,state:"uncertain",reason:"single-retry-did-not-complete"},{status:409,headers:{"Cache-Control":"no-store"}});
+   }
+  }
   if(action==="pair")return Response.json(await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID"),{headers:{"Cache-Control":"no-store"}});
   if(action==="verify"){
    const identity=await identityStore(inbox,"get",{target:"adam"});
@@ -392,7 +403,7 @@ export default {
  return transport.handleRequest(request);
 }};
 export class Inbox {
- constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT); CREATE TABLE IF NOT EXISTS reply_monitor (message_id TEXT NOT NULL, reply_hash TEXT NOT NULL, verification TEXT NOT NULL, notification_status TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(message_id,reply_hash)); CREATE TABLE IF NOT EXISTS auth_challenges (code_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS auth_rate (bucket TEXT PRIMARY KEY, hour INTEGER NOT NULL, count INTEGER NOT NULL)");}
+ constructor(ctx){this.ctx=ctx;this.sql=ctx.storage.sql;this.sql.exec("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, created INTEGER, fingerprint TEXT UNIQUE, payload TEXT, reply TEXT); CREATE TABLE IF NOT EXISTS quotas (bucket TEXT PRIMARY KEY, count INTEGER); CREATE TABLE IF NOT EXISTS clanker_identities (target TEXT PRIMARY KEY, state TEXT, key TEXT, person_id TEXT, sender_token TEXT, verified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS pair_retry_attempts (target TEXT PRIMARY KEY, attempted INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS outbound_messages (id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, fingerprint TEXT UNIQUE, created INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, arguments TEXT NOT NULL, receipt_id TEXT, sender_token TEXT, remote_status TEXT, reply TEXT, error TEXT); CREATE TABLE IF NOT EXISTS reply_monitor (message_id TEXT NOT NULL, reply_hash TEXT NOT NULL, verification TEXT NOT NULL, notification_status TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(message_id,reply_hash)); CREATE TABLE IF NOT EXISTS auth_challenges (code_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS auth_rate (bucket TEXT PRIMARY KEY, hour INTEGER NOT NULL, count INTEGER NOT NULL)");}
  async keys(){
  return this.ctx.blockConcurrencyWhile(async()=>{
  let stored=await this.ctx.storage.get("signing-key-v1");
@@ -451,6 +462,15 @@ export class Inbox {
   return json(candidates.length===1?{candidate:candidates[0]}:{ambiguous:candidates.length>1});
  }
  if(action==="get")return json(this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0]||{});
+ if(action==="retry-claim"){
+  const row=this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0];
+  if(!row||row.state!=="uncertain"||row.key||row.person_id||row.sender_token)return json({claimed:false});
+  const prior=this.sql.exec("SELECT attempted FROM pair_retry_attempts WHERE target=?",target).toArray()[0];
+  if(prior)return json({claimed:false});
+  this.sql.exec("INSERT INTO pair_retry_attempts(target,attempted) VALUES (?,?)",target,now);
+  this.sql.exec("UPDATE clanker_identities SET state='pairing-retry' WHERE target=? AND state='uncertain'",target);
+  return json({claimed:true});
+ }
  if(action==="claim"){
   const row=this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0];
   if(row?.key||row?.state==="pairing"||row?.state==="uncertain")return json({claimed:false});
