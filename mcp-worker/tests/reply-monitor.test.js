@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {extractReply,extractSignature,replyDigest,verifyReplySignature,replyNotificationDecision} from "../src/reply-monitor.js";
+import {extractReply,extractSignature,replyDigest,verifyReplySignature,replyNotificationDecision,inspectReplySignature} from "../src/reply-monitor.js";
 test("extracts only explicit reply fields",()=>{
  assert.equal(extractReply({content:[{text:JSON.stringify({status:"answered",reply:"Hello."})}]}),null);
  assert.equal(extractReply({structuredContent:{answer:"This is the reply."}}),"This is the reply.");
@@ -27,4 +27,14 @@ test("new replies alert with their signature status and deduplicate",()=>{
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"sent"}),{notify:false,status:"sent"});
  assert.deepEqual(replyNotificationDecision({verification:"missing",previousStatus:"sent"}),{notify:false,status:"sent"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"unverified"}),{notify:false,status:"unverified"});
+});
+
+test("finds signed envelopes nested in MCP metadata without reading text content",async()=>{
+ const proof={algorithm:"Ed25519",kid:"fixture-key",payload:"{}",signature:"AA"};
+ const result={content:[{type:"text",text:"private reply body"}],_meta:{"askmyclanker/result":{signed:proof}}};
+ assert.equal(extractSignature(result),proof);
+ const shape=await inspectReplySignature(result,{algorithm:"Ed25519",key:"https://example.test/key"},"https://askmyclanker.com/adam");
+ assert.equal(shape.proofPresent,true);
+ assert.deepEqual(shape.proofFields,["algorithm","kid","payload","signature"]);
+ assert.deepEqual(shape.metaFields,["askmyclanker/result"]);
 });
