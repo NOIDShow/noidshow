@@ -1,5 +1,11 @@
 const encoder=new TextEncoder();
-function decode64url(value){if(typeof value!=="string"||!/^[A-Za-z0-9_-]+$/.test(value))throw Error("Invalid base64url");const raw=atob(value.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+function decode64url(value){
+ if(typeof value!=="string"||! /^(?:[A-Za-z0-9_-]+|[A-Za-z0-9+/]+={0,2})$/.test(value))throw Error("Invalid base64");
+ let normalized=value.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/,"");
+ if(normalized.length%4===1)throw Error("Invalid base64 length");
+ normalized+="=".repeat((4-normalized.length%4)%4);
+ const raw=atob(normalized);return Uint8Array.from(raw,c=>c.charCodeAt(0))
+}
 export function extractReply(value,depth=0){
  if(depth>8||value===null||typeof value!=="object")return null;
  for(const key of ["reply","answer","response"])if(typeof value[key]==="string"&&value[key].trim())return value[key].trim();
@@ -27,6 +33,9 @@ function parseContentJson(result){
  }
  return parsed;
 }
+function extractAskEnvelope(result){
+ return parseContentJson(result).find(value=>typeof value?.signed_by==="string"&&typeof value?.signature==="string"&&typeof value?.server==="string"&&value.results!==undefined)||null;
+}
 export function extractSignature(result){
  const roots=[result?._meta,result?.meta,result?.structuredContent?._meta,result?.structuredContent?.meta,result?.structuredContent,...parseContentJson(result)];
  for(const root of roots){
@@ -34,7 +43,8 @@ export function extractSignature(result){
   for(const key of ["askmyclanker/signature","noid/signature","signature"])if(isSignatureEnvelope(root[key]))return root[key];
   const found=findSignatureEnvelope(root);if(found)return found;
  }
- return null;
+ const envelope=extractAskEnvelope(result);
+ return envelope?{algorithm:"Ed25519",kid:envelope.signed_by,signature:envelope.signature,format:"askmyclanker/0.1"}:null;
 }
 function keyNames(value){
  return value&&typeof value==="object"?Object.keys(value).filter(k=>k!=="text"&&k!=="content").slice(0,40):[];
@@ -157,7 +167,39 @@ async function keyDocument(verification,endpoint){
  if(verification&&typeof verification==="object"&&verification.algorithm==="Ed25519"&&(verification.publicKey||verification.public_key)&&verification.kid&&verification.issuer)return verification;
  return normalizedKey(await fetchKeyDocument(verification,endpoint));
 }
-export async function verifyReplySignature(result,verification,endpoint){
+function canonicalJson(value){
+ if(value===null)return "null";
+ if(typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
+ if(typeof value==="number"){if(!Number.isFinite(value))throw Error("Invalid JSON number");return JSON.stringify(value)}
+ if(Array.isArray(value))return "["+value.map(canonicalJson).join(",")+"]";
+ if(value&&typeof value==="object"){
+  const keys=Object.keys(value).sort();
+  return "{"+keys.map(key=>JSON.stringify(key)+":"+canonicalJson(value[key])).join(",")+"}";
+ }
+ throw Error("Unsupported signed JSON value");
+}
+async function verifyAskEnvelope(envelope,verification,endpoint,deliveredReply){
+ const doc=await keyDocument(verification,endpoint);
+ if(!doc)return "missing";
+ try{
+  if(doc.algorithm!=="Ed25519"||envelope.signed_by!==doc.kid||envelope.server!==doc.issuer)return "invalid";
+  const publicKey=doc.publicKey;
+  if(!publicKey)return "missing";
+  const keyBytes=typeof publicKey==="string"?decode64url(publicKey):publicKey instanceof Uint8Array?publicKey:null;
+  if(keyBytes&&keyBytes.length!==32)return "invalid";
+  const key=await crypto.subtle.importKey(keyBytes?"raw":"jwk",keyBytes?keyBytes:publicKey,{name:"Ed25519"},false,["verify"]);
+  const unsigned={...envelope};delete unsigned.signature;
+  const payload=encoder.encode(canonicalJson(unsigned));
+  const signature=decode64url(envelope.signature);
+  if(signature.length!==64)return "invalid";
+  if(!await crypto.subtle.verify("Ed25519",key,signature,payload))return "invalid";
+  if(typeof deliveredReply==="string"&&extractReply(envelope.results)!==deliveredReply)return "invalid";
+  return "valid";
+ }catch{return "invalid"}
+}
+export async function verifyReplySignature(result,verification,endpoint,deliveredReply){
+ const envelope=extractAskEnvelope(result);
+ if(envelope)return verifyAskEnvelope(envelope,verification,endpoint,deliveredReply);
  const proof=extractSignature(result);
  if(!proof)return "missing";
  if(proof.algorithm!=="Ed25519"||typeof proof.payload!=="string"||typeof proof.signature!=="string"||typeof proof.kid!=="string")return "unsupported";
