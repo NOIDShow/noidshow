@@ -155,6 +155,12 @@ export default {
    let result;try{result={checked_at:new Date().toISOString(),listed:await checkDirectory(),ok:true}}
    catch(e){result={checked_at:new Date().toISOString(),ok:false,reason:directoryFailure(e)}}
    await inbox.fetch("https://internal/directory/check",{method:"POST",body:JSON.stringify(result)});
+   if(env.CLANKER_ADAM_PAIR_CODE){
+    try{
+     const identity=await identityStore(inbox,"get",{target:"adam"});
+     if(!identity?.key)await redeemIdentity(connectClanker,inbox,"adam",env.CLANKER_ADAM_PAIR_CODE,"NO ID");
+    }catch{}
+   }
    await pollReplyNotifications(env,inbox);
   })());
  },
