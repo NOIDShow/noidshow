@@ -48,7 +48,7 @@ function getKeyDocumentField(doc,names){
  for(const name of names)if(doc?.[name]!==undefined)return doc[name];
  return undefined;
 }
-async function fetchKeyDocument(verification,endpoint){
+async function readKeyDocument(verification,endpoint){
  const candidates=[];
  const urls=[verification?.key,verification?.key_url,verification?.public_key_url];
  for(const value of urls){
@@ -56,14 +56,40 @@ async function fetchKeyDocument(verification,endpoint){
   try{const u=new URL(value,endpoint);if(u.protocol==="https:"&&u.origin===new URL(endpoint).origin)candidates.push(u.toString())}catch{}
  }
  try{const base=new URL(endpoint);candidates.push(new URL(".well-known/key",base.href.endsWith("/")?base.href:base.href+"/").toString())}catch{}
+ const attempts=[];
  for(const candidate of [...new Set(candidates)]){
+  let path="/";
+  try{path=new URL(candidate).pathname}catch{}
   try{
    const r=await fetch(candidate,{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(5000)});
-   if(!r.ok)continue;
-   const doc=await r.json();if(doc&&typeof doc==="object")return doc;
-  }catch{}
+   const contentType=r.headers.get("content-type")||"";
+   if(!r.ok){attempts.push({path,status:r.status,contentType,json:false});continue}
+   let doc;
+   try{doc=await r.json()}catch{attempts.push({path,status:r.status,contentType,json:false});continue}
+   attempts.push({path,status:r.status,contentType,json:true,fields:keyNames(doc)});
+   if(doc&&typeof doc==="object")return {document:doc,attempts};
+  }catch(error){attempts.push({path,error:error?.name==="AbortError"?"timeout":"fetch-or-parse-error"})}
  }
- return null;
+ return {document:null,attempts};
+}
+async function fetchKeyDocument(verification,endpoint){
+ return (await readKeyDocument(verification,endpoint)).document;
+}
+function valueType(value){
+ if(value===null)return "null";
+ if(Array.isArray(value))return "array";
+ return typeof value;
+}
+function shapePaths(value,path="",depth=0,out=[]){
+ if(depth>3||!value||typeof value!=="object")return out;
+ const entries=Array.isArray(value)?value.slice(0,3).map((x,i)=>[String(i),x]):Object.entries(value).slice(0,50);
+ for(const [key,item] of entries){
+  const child=path?path+"."+key:key;
+  out.push({path:child,type:valueType(item),length:typeof item==="string"?item.length:Array.isArray(item)?item.length:undefined});
+  if(item&&typeof item==="object")shapePaths(item,child,depth+1,out);
+  if(out.length>=120)break;
+ }
+ return out;
 }
 function normalizedKey(doc){
  const record=keyRecord(doc);
@@ -77,11 +103,14 @@ function normalizedKey(doc){
 }
 export async function inspectReplySignature(result,verification,endpoint){
  const proof=extractSignature(result);
- const rawKey=await fetchKeyDocument(verification,endpoint);
+ const keyRead=await readKeyDocument(verification,endpoint);
+ const rawKey=keyRead.document;
  const record=keyRecord(rawKey),normalized=normalizedKey(rawKey);
  const contentShapes=(Array.isArray(result?.content)?result.content:[]).map(item=>{
   const parsed=typeof item?.text==="string"?(()=>{try{return JSON.parse(item.text)}catch{return null}})():null;
-  return {type:typeof item?.type==="string"?item.type:null,textPresent:typeof item?.text==="string",textLength:typeof item?.text==="string"?item.text.length:null,textJsonFields:keyNames(parsed),textJsonSignatureFields:keyNames(findSignatureEnvelope(parsed))};
+  const sig=parsed&&typeof parsed==="object"?parsed.signature:null;
+  const signedBy=parsed&&typeof parsed==="object"?parsed.signed_by:null;
+  return {type:typeof item?.type==="string"?item.type:null,textPresent:typeof item?.text==="string",textLength:typeof item?.text==="string"?item.text.length:null,textJsonFields:keyNames(parsed),textJsonShape:shapePaths(parsed),signatureType:valueType(sig),signatureFields:keyNames(sig),signedByType:valueType(signedBy),resultsType:valueType(parsed?.results),resultsLength:Array.isArray(parsed?.results)?parsed.results.length:null};
  });
  return {
   proofPresent:!!proof,
@@ -96,6 +125,7 @@ export async function inspectReplySignature(result,verification,endpoint){
   advertisedKeyPresent:!!(verification?.publicKey||verification?.public_key),
   advertisedKeyUrlPresent:!!(verification?.key||verification?.key_url||verification?.public_key_url),
   keyDocumentFound:!!rawKey,
+  keyFetchAttempts:keyRead.attempts,
   keyDocumentFields:keyNames(rawKey),
   keyRecordFields:keyNames(record),
   keyDocumentAlgorithm:typeof normalized?.algorithm==="string"?normalized.algorithm:null,
