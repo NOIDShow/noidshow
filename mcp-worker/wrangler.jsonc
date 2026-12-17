@@ -4,7 +4,12 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{"pattern":"mcp.noidshow.com","custom_domain":true}],
-  "triggers": {"crons": ["17 */6 * * *"]},
+  "triggers": {"crons": ["0 * * * *"]},
+  "send_email": [{
+    "name": "REPLY_EMAIL",
+    "destination_address": "noidpod@gmail.com",
+    "allowed_sender_addresses": ["clanker-alerts@noidshow.com"]
+  }],
   "durable_objects": {"bindings":[{"name":"INBOX","class_name":"Inbox"}]},
   "migrations": [{"tag":"inbox-v1","new_sqlite_classes":["Inbox"]}]
 }
