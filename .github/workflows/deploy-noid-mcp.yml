@@ -251,6 +251,10 @@ jobs:
           console.log('DIRECTORY_DIAGNOSTIC',JSON.stringify({ok:d.ok,reason:d.reason,listed:d.listed}));
           assert(d.ok===true,'Authoritative directory check failed');
           console.log('LIVE_IDENTITY_CONSOLE',JSON.stringify({paired:identity.paired,verified:identity.verified,pairCodeConfigured:identity.pairCodeConfigured,listed:d.listed,checked_at:d.checked_at}));
+          const authSession=await fetch('https://mcp.noidshow.com/auth/session');
+          const authText=await authSession.text();
+          let authValue={};try{authValue=JSON.parse(authText)}catch{}
+          console.log('WORKER_AUTH_SESSION_DIAGNOSTIC',JSON.stringify({status:authSession.status,contentType:authSession.headers.get('content-type'),authenticated:authValue.authenticated===true,html:/^\s*</.test(authText)}));
           JS
 
       - name: Verify published registry version and branding
