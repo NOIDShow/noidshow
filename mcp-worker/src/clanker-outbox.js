@@ -31,3 +31,9 @@ export function findString(value,names,depth=0){
  for(const item of Array.isArray(value)?value:Object.values(value)){const found=findString(item,names,depth+1);if(found)return found}
  return null;
 }
+
+export function extractSenderToken(result){
+ const names=["sender_token","senderToken"];
+ const data=extractToolData(result);
+ return findString(data,names)||findString(result?._meta,names)||findString(result?.structuredContent,names)||null;
+}
