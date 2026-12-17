@@ -388,13 +388,22 @@ export default {
    c=await connectClanker(item.target);
    const identity=await identityStore(inbox,"get",{target:item.target});
    const statusTool=c.tools.find(t=>t.name==="status"),repliesTool=c.tools.find(t=>t.name==="replies");
-   let data={};
-   if(statusTool)data=extractToolData(await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity)));
-   let reply=findString(data,["reply","answer","response"]);
-   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true})));reply=findString(r,["reply","answer","response"])}
-   const remoteStatus=findString(data,["status"]);
+   let statusResult=null,statusData={};
+   if(statusTool){statusResult=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));if(!statusResult.isError)statusData=extractToolData(statusResult)}
+   let reply=extractReply(statusData),replyResult=reply?statusResult:null;
+   let repliesResult=null;
+   if(repliesTool){
+    repliesResult=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true}));
+    if(!repliesResult.isError){const fromReplies=extractReply(extractToolData(repliesResult));if(fromReplies){reply=fromReplies;replyResult=repliesResult}}
+   }
+   const remoteStatus=findString(statusData,["status"]);
+   const verification=reply&&replyResult?await verifyReplySignature(replyResult,null,c.endpoint,reply):"missing";
    await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:reply?"answered":remoteStatus||item.status,remote_status:remoteStatus,reply:reply||null,error:null})});
-   checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null});
+   if(reply){
+    const hash=await replyDigest(reply);
+    await inbox.fetch("https://internal/reply-monitor/verification",{method:"POST",body:JSON.stringify({id:item.id,hash,verification})});
+   }
+   checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null,reply_verification:verification});
    c.close();
   }catch{c?.close();checked.push({id:item.id,status:item.status,error:"Reply check failed; the saved receipt is unchanged."})}
  }
@@ -510,6 +519,14 @@ export class Inbox {
   await this.ctx.storage.put("reply-monitor-initialized",true);return json({baseline:true});
  }
  if(path==="/outbox/monitor-list"&&request.method==="GET")return json({messages:this.sql.exec("SELECT id,target,status,receipt_id FROM outbound_messages WHERE receipt_id IS NOT NULL ORDER BY created DESC LIMIT 100").toArray()});
+ if(path==="/reply-monitor/verification"&&request.method==="POST"){
+  let a;try{a=await request.json()}catch{return json({ok:false})}
+  if(typeof a.id!=="string"||typeof a.hash!=="string"||!/^[a-f0-9]{64}$/.test(a.hash)||!["valid","invalid","missing","unsupported"].includes(a.verification))return json({ok:false});
+  const old=this.sql.exec("SELECT notification_status FROM reply_monitor WHERE message_id=? AND reply_hash=?",a.id,a.hash).toArray()[0];
+  if(old)this.sql.exec("UPDATE reply_monitor SET verification=?,updated_at=? WHERE message_id=? AND reply_hash=?",a.verification,now,a.id,a.hash);
+  else this.sql.exec("INSERT INTO reply_monitor(message_id,reply_hash,verification,notification_status,updated_at) VALUES (?,?,?,?,?)",a.id,a.hash,a.verification,"sent",now);
+  return json({ok:true});
+ }
  if(path==="/reply-monitor/claim"&&request.method==="POST"){
   let a;try{a=await request.json()}catch{return json({notify:false})}
   if(typeof a.id!=="string"||typeof a.hash!=="string"||!["valid","invalid","missing","unsupported"].includes(a.verification))return json({notify:false});
