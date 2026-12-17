@@ -329,5 +329,13 @@ jobs:
           assert.equal(stateResponse.status,200,'Authenticated remote receipt check unavailable');
           const state=await stateResponse.json();
           assert(state.found&&state.checked>0&&state.failed===0&&state.replyPresent,'Remote receipt/replies check incomplete');
-          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,signatureVerification:verificationStates,remoteSignatureChecks:state.signatureChecks,senderTokenRecovered:state.senderTokenRecovered===true,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
+          assert.equal(state.changed,false,'The stored reply differs from Adam’s signed remote reply');
+          assert(Array.isArray(state.signatureChecks)&&state.signatureChecks.length>0,'Remote signature checks are missing');
+          for(const check of state.signatureChecks){
+            assert.equal(check.status,'valid','Adam status envelope did not verify');
+            assert.equal(check.replies,'valid','Adam replies envelope did not verify');
+            assert.equal(check.statusShape?.keyFingerprintMatchesSigner,true,'Status signer does not match Adam’s published fingerprint');
+            assert.equal(check.repliesShape?.keyFingerprintMatchesSigner,true,'Replies signer does not match Adam’s published fingerprint');
+          }
+          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,previousStoredVerification:verificationStates,remoteReplyMatchesStored:true,remoteSignatureChecks:state.signatureChecks.map(c=>({status:c.status,replies:c.replies,keyFingerprintMatchesSigner:c.statusShape?.keyFingerprintMatchesSigner&&c.repliesShape?.keyFingerprintMatchesSigner})),senderTokenRecovered:state.senderTokenRecovered===true,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
           JS
