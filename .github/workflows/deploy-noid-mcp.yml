@@ -201,6 +201,12 @@ jobs:
             }
             console.log('PERSISTENT_IDENTITY_REUSE_PASS',JSON.stringify({paired:true,verified:true}));
           }else if(['pairing','uncertain'].includes(state.state)){
+            if(state.state==='uncertain'){
+              const recovery=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-recovery'})});
+              assert.equal(recovery.status,200,'Read-only pairing recovery check unavailable');
+              const candidate=await recovery.json();
+              console.log('PAIRING_RECOVERY_DIAGNOSTIC_SAFE',JSON.stringify({found:candidate.found===true,ambiguous:candidate.ambiguous===true,redemptionAttempted:false}));
+            }
             console.log('PERSISTENT_IDENTITY_REQUIRES_MANUAL_REVIEW_SAFE',JSON.stringify({state:state.state,paired:false,verified:false,pairCodeConfigured:state.pairCodeConfigured}));
           }else if(state.pairCodeConfigured){
             const paired=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'pair'})});
