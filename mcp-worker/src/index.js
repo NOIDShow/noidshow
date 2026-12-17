@@ -7,7 +7,7 @@ import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import {checkDirectory} from "./directory.js";
 import {signatureDocumentation,signatureVerifierSource} from "./signature-doc.js";
-import {extractReply,replyDigest,verifyReplySignature,replyNotificationDecision} from "./reply-monitor.js";
+import {extractReply,replyDigest,verifyReplySignature,inspectReplySignature,replyNotificationDecision} from "./reply-monitor.js";
 import {browseCatalog,collectionInfo,catalogItem,paginateWords,collectionId} from "./catalog.js";
 import {identityStore,authenticatedArgs,redeemIdentity,verifyIdentity} from "./clanker-identity.js";
 import { connectClanker } from "./clanker-client.js";
@@ -362,7 +362,9 @@ export default {
    const verificationInfo=startResult?extractToolData(startResult)?.verification:null;
    const statusSignature=await verifyReplySignature(status,verificationInfo,c.endpoint);
    const repliesSignature=await verifyReplySignature(replies,verificationInfo,c.endpoint);
-   signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing",senderTokenPresent:!!identity.sender_token});
+   const statusSignatureShape=await inspectReplySignature(status,verificationInfo,c.endpoint);
+   const repliesSignatureShape=await inspectReplySignature(replies,verificationInfo,c.endpoint);
+   signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing",senderTokenPresent:!!identity.sender_token,statusShape:statusSignatureShape,repliesShape:repliesSignatureShape});
    const reply=extractReply(extractToolData(status))||extractReply(extractToolData(replies));
    replyPresent=replyPresent||!!reply;
    if(reply&&reply!==item.reply){changed=true;if(!/Clanker here - Adam.s agent|Clanker, Adam.s agent/i.test(reply))unclassified=true;}
