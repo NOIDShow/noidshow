@@ -7,7 +7,7 @@ import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import {checkDirectory} from "./directory.js";
 import {signatureDocumentation,signatureVerifierSource} from "./signature-doc.js";
-import {extractReply,replyDigest,verifyReplySignature} from "./reply-monitor.js";
+import {extractReply,replyDigest,verifyReplySignature,replyNotificationDecision} from "./reply-monitor.js";
 import {browseCatalog,collectionInfo,catalogItem,paginateWords,collectionId} from "./catalog.js";
 import {identityStore,authenticatedArgs,redeemIdentity,verifyIdentity} from "./clanker-identity.js";
 import { connectClanker } from "./clanker-client.js";
@@ -463,10 +463,13 @@ export class Inbox {
   let a;try{a=await request.json()}catch{return json({notify:false})}
   if(typeof a.id!=="string"||typeof a.hash!=="string"||!["valid","invalid","missing","unsupported"].includes(a.verification))return json({notify:false});
   const old=this.sql.exec("SELECT notification_status FROM reply_monitor WHERE message_id=? AND reply_hash=?",a.id,a.hash).toArray()[0];
-  if(old)return json({notify:old.notification_status==="pending"});
-  const state=a.baseline?"sent":"pending";
-  this.sql.exec("INSERT INTO reply_monitor(message_id,reply_hash,verification,notification_status,updated_at) VALUES (?,?,?,?,?)",a.id,a.hash,a.verification,state,now);
-  return json({notify:state==="pending"});
+  const decision=replyNotificationDecision({verification:a.verification,baseline:!!a.baseline,previousStatus:old?.notification_status||null});
+  if(old){
+   if(decision.status!==old.notification_status)this.sql.exec("UPDATE reply_monitor SET verification=?,notification_status=?,updated_at=? WHERE message_id=? AND reply_hash=?",a.verification,decision.status,now,a.id,a.hash);
+   return json({notify:decision.notify});
+  }
+  this.sql.exec("INSERT INTO reply_monitor(message_id,reply_hash,verification,notification_status,updated_at) VALUES (?,?,?,?,?)",a.id,a.hash,a.verification,decision.status,now);
+  return json({notify:decision.notify});
  }
  if(path==="/reply-monitor/mark-sent"&&request.method==="POST"){
   let a;try{a=await request.json()}catch{return json({ok:false})}
