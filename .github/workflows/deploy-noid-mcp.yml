@@ -337,5 +337,14 @@ jobs:
             assert.equal(check.statusShape?.keyFingerprintMatchesSigner,true,'Status signer does not match Adam’s published fingerprint');
             assert.equal(check.repliesShape?.keyFingerprintMatchesSigner,true,'Replies signer does not match Adam’s published fingerprint');
           }
-          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:first.length,twoReadsIdentical:true,previousStoredVerification:verificationStates,remoteReplyMatchesStored:true,remoteSignatureChecks:state.signatureChecks.map(c=>({status:c.status,replies:c.replies,keyFingerprintMatchesSigner:c.statusShape?.keyFingerprintMatchesSigner&&c.repliesShape?.keyFingerprintMatchesSigner})),senderTokenRecovered:state.senderTokenRecovered===true,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
+          const refreshResponse=await fetch(base+'/recheck',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({ids:first.map(m=>m.id)})});
+          assert.equal(refreshResponse.status,200,'Authenticated signature refresh failed');
+          const refresh=await refreshResponse.json();
+          assert(Array.isArray(refresh.messages)&&refresh.messages.length===first.length,'Signature refresh returned an incomplete result');
+          assert(refresh.messages.every(m=>m.reply_verification==='valid'),'Stored signature refresh did not verify every reply');
+          const persisted=match(await readOutbox());
+          assert.equal(persisted.length,first.length,'Verified reply is missing from the persistent outbox');
+          const persistedVerification=[...new Set(persisted.map(m=>m.reply_verification||'missing'))];
+          assert.deepEqual(persistedVerification,['valid'],'Persistent outbox did not retain valid signature state');
+          console.log('ADAM_PRIVATE_REPLY_RETRIEVAL_PASS',JSON.stringify({replyCount:persisted.length,twoReadsIdentical:true,previousStoredVerification:verificationStates,persistedSignatureVerification:persistedVerification,remoteReplyMatchesStored:true,remoteSignatureChecks:state.signatureChecks.map(c=>({status:c.status,replies:c.replies,keyFingerprintMatchesSigner:c.statusShape?.keyFingerprintMatchesSigner&&c.repliesShape?.keyFingerprintMatchesSigner})),senderTokenRecovered:state.senderTokenRecovered===true,remoteReceiptsChecked:state.checked,remoteFailures:state.failed,contentOmitted:true}));
           JS
