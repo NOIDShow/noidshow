@@ -135,7 +135,7 @@ async function pollReplyNotifications(env,inbox){
    }
    if(!reply)continue;
    const startResult=c.tools.some(t=>t.name==="start_here")?extractToolData(await c.callTool("start_here",{})):null;
-   const verification=await verifyReplySignature(replyResult,startResult?.verification,c.endpoint);
+   const verification=await verifyReplySignature(replyResult,startResult?.verification,c.endpoint,reply);
    const remoteStatus=findString(statusData,["status"]);
    await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:"answered",remote_status:remoteStatus,reply,error:null})});
    const hash=await replyDigest(reply);
@@ -360,8 +360,8 @@ export default {
    if(repliesSenderToken){await identityStore(inbox,"save",{target:"adam",sender_token:repliesSenderToken});identity={...identity,sender_token:repliesSenderToken};senderTokenRecovered=true;}
    const startResult=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;
    const verificationInfo=startResult?extractToolData(startResult)?.verification:null;
-   const statusSignature=await verifyReplySignature(status,verificationInfo,c.endpoint);
-   const repliesSignature=await verifyReplySignature(replies,verificationInfo,c.endpoint);
+   const statusSignature=await verifyReplySignature(status,verificationInfo,c.endpoint,extractReply(extractToolData(status)));
+   const repliesSignature=await verifyReplySignature(replies,verificationInfo,c.endpoint,extractReply(extractToolData(replies)));
    const statusSignatureShape=await inspectReplySignature(status,verificationInfo,c.endpoint);
    const repliesSignatureShape=await inspectReplySignature(replies,verificationInfo,c.endpoint);
    signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing",senderTokenPresent:!!identity.sender_token,statusShape:statusSignatureShape,repliesShape:repliesSignatureShape});
