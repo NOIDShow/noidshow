@@ -38,3 +38,17 @@ test("finds signed envelopes nested in MCP metadata without reading text content
  assert.deepEqual(shape.proofFields,["algorithm","kid","payload","signature"]);
  assert.deepEqual(shape.metaFields,["askmyclanker/result"]);
 });
+
+test("finds an Ed25519 envelope serialized in MCP text content without exposing it",()=>{
+ const proof={algorithm:"Ed25519",kid:"fixture-key",payload:"{\\\"content\\\":[]} ",signature:"AA"};
+ const result={content:[{type:"text",text:JSON.stringify({signature:proof})}],isError:false};
+ assert.equal(extractSignature(result),proof);
+});
+test("shape diagnostics inspect JSON text fields without returning text",async()=>{
+ const result={content:[{type:"text",text:JSON.stringify({reply:"private fixture",signature:{algorithm:"Ed25519",kid:"fixture-key",payload:"{}",signature:"AA"}})}]};
+ const shape=await inspectReplySignature(result,null,"https://askmyclanker.com/adam");
+ assert.equal(shape.contentShapes[0].textPresent,true);
+ assert(shape.contentShapes[0].textJsonFields.includes("signature"));
+ assert.deepEqual(shape.contentShapes[0].textJsonSignatureFields,["algorithm","kid","payload","signature"]);
+ assert.equal(JSON.stringify(shape).includes("private fixture"),false);
+});
