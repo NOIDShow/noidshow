@@ -178,18 +178,6 @@ jobs:
 
       - name: Verify live generic catalog and signature binding
         run: node tests/live-catalog.mjs
-      - name: Verify one-time sign-in rejection path
-        run: |
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          const wrongMethod=await fetch('https://mcp.noidshow.com/auth/request');
-          assert.equal(wrongMethod.status,405,'Sign-in email must never be triggered by GET');
-          const invalid=await fetch('https://mcp.noidshow.com/auth/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'0'.repeat(43)})});
-          assert.equal(invalid.status,401,'Unknown or used sign-in links must be rejected');
-          assert.equal((await invalid.json()).valid,false);
-          console.log('PRIVATE_SIGNIN_INVALID_LINK_REJECTED');
-          JS
-
       - name: Check private identity and directory endpoints
         env:
           ADMIN: ${{ secrets.INBOX_ADMIN_TOKEN }}

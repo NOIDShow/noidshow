@@ -1,5 +1,5 @@
 import {directoryFailure} from "./directory.js";
-import {createLoginCode,digestLoginCode} from "./admin-auth.js";
+import {createLoginCode,digestLoginCode,hasSession,issueSession,sessionCookie,clearSessionCookie} from "./admin-auth.js";
 import {pairingCandidates} from "./pairing-recovery.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -174,6 +174,15 @@ export default {
  if(request.method!=="GET")return new Response("Method not allowed",{status:405});
  return signing(env).fetch("https://internal/key");
  }
+ if(u.pathname==="/auth/session"){
+  if(!env.INBOX_ADMIN_TOKEN)return Response.json({error:"Private sign-in is unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
+  if(request.method==="GET"){
+   const authenticated=await hasSession(request,env.INBOX_ADMIN_TOKEN);
+   return Response.json({authenticated},{status:authenticated?200:401,headers:{"Cache-Control":"no-store"}});
+  }
+  if(request.method==="DELETE")return new Response(null,{status:204,headers:{"Cache-Control":"no-store","Set-Cookie":clearSessionCookie()}});
+  return new Response("Method not allowed",{status:405,headers:{Allow:"GET, DELETE","Cache-Control":"no-store"}});
+ }
  if(u.pathname==="/auth/request"){
   if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
   if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||!env.REPLY_EMAIL)return Response.json({error:"Private sign-in is unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
@@ -194,16 +203,19 @@ export default {
  }
  if(u.pathname==="/auth/redeem"){
   if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST","Cache-Control":"no-store"}});
+  if(!env.INBOX_ADMIN_TOKEN)return Response.json({valid:false},{status:503,headers:{"Cache-Control":"no-store"}});
   let body;try{body=await request.json()}catch{return Response.json({valid:false},{status:401,headers:{"Cache-Control":"no-store"}})}
   if(typeof body?.code!=="string"||body.code.length<40||body.code.length>100)return Response.json({valid:false},{status:401,headers:{"Cache-Control":"no-store"}});
   const codeHash=await digestLoginCode(body.code);
   const inbox=env.INBOX?.get(env.INBOX.idFromName("noid-inbox"));
   if(!inbox)return Response.json({valid:false},{status:503,headers:{"Cache-Control":"no-store"}});
   const result=await inbox.fetch("https://internal/auth/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({codeHash})}).then(r=>r.json());
-  return Response.json({valid:result.valid===true},{status:result.valid?200:401,headers:{"Cache-Control":"no-store"}});
+  if(result.valid!==true)return Response.json({valid:false},{status:401,headers:{"Cache-Control":"no-store"}});
+  const session=await issueSession(env.INBOX_ADMIN_TOKEN);
+  return Response.json({valid:true},{headers:{"Cache-Control":"no-store","Set-Cookie":sessionCookie(session)}});
  }
  if(u.pathname.startsWith("/admin/")){
- if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||!constantTimeBearer(request.headers.get("Authorization"),env.INBOX_ADMIN_TOKEN))return new Response("Not found",{status:404});
+ if(!env.INBOX||!env.INBOX_ADMIN_TOKEN||(!constantTimeBearer(request.headers.get("Authorization"),env.INBOX_ADMIN_TOKEN)&&!(await hasSession(request,env.INBOX_ADMIN_TOKEN))))return new Response("Not found",{status:404});
  if(u.pathname==="/admin/remote-test"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
  let body;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
