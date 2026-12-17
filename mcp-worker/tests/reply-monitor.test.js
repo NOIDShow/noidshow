@@ -60,7 +60,7 @@ test("verifies Adam canonical Ed25519 response envelopes and binds the delivered
  const canonical=value=>value===null?"null":typeof value==="string"||typeof value==="boolean"?JSON.stringify(value):typeof value==="number"?JSON.stringify(value):Array.isArray(value)?"["+value.map(canonical).join(",")+"]":"{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k])).join(",")+"}";
  const bytes=new TextEncoder().encode(canonical(envelope));
  const rawSignature=new Uint8Array(await crypto.subtle.sign("Ed25519",pair.privateKey,bytes));
- const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+ const b64url=bytes=>btoa(String.fromCharCode(...bytes)).split("+").join("-").split("/").join("_").replace(/=+$/,"");
  const rawKey=new Uint8Array(await crypto.subtle.exportKey("raw",pair.publicKey));
  const response={content:[{type:"text",text:JSON.stringify({...envelope,signature:b64url(rawSignature)})}]};
  const key={algorithm:"Ed25519",kid:signedBy,issuer:server,publicKey:b64url(rawKey)};
