@@ -24,5 +24,6 @@ test("only valid signatures can trigger private reply notifications",()=>{
  assert.deepEqual(replyNotificationDecision({verification:"valid",baseline:true}),{notify:false,status:"sent"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"pending"}),{notify:true,status:"pending"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"sent"}),{notify:false,status:"sent"});
+ assert.deepEqual(replyNotificationDecision({verification:"missing",previousStatus:"sent"}),{notify:false,status:"sent"});
  assert.deepEqual(replyNotificationDecision({verification:"valid",previousStatus:"unverified"}),{notify:true,status:"pending"});
 });
