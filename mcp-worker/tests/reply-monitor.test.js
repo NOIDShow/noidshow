@@ -42,7 +42,7 @@ test("finds signed envelopes nested in MCP metadata without reading text content
 test("finds an Ed25519 envelope serialized in MCP text content without exposing it",()=>{
  const proof={algorithm:"Ed25519",kid:"fixture-key",payload:"{\\\"content\\\":[]} ",signature:"AA"};
  const result={content:[{type:"text",text:JSON.stringify({signature:proof})}],isError:false};
- assert.equal(extractSignature(result),proof);
+ assert.deepEqual(extractSignature(result),proof);
 });
 test("shape diagnostics inspect JSON text fields without returning text",async()=>{
  const result={content:[{type:"text",text:JSON.stringify({reply:"private fixture",signature:{algorithm:"Ed25519",kid:"fixture-key",payload:"{}",signature:"AA"}})}]};
