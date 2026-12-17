@@ -87,6 +87,15 @@ async function readKeyDocument(verification,endpoint){
 async function fetchKeyDocument(verification,endpoint){
  return (await readKeyDocument(verification,endpoint)).document;
 }
+function normalizedKey(doc){
+ const record=keyRecord(doc);
+ if(!record)return null;
+ const algorithm=getKeyDocumentField(record,["algorithm","alg"]);
+ const publicKey=getKeyDocumentField(record,["publicKey","public_key","public_key_bytes","key","jwk"]);
+ const kid=getKeyDocumentField(record,["kid","keyId","key_id","fingerprint","id"]);
+ const issuer=getKeyDocumentField(record,["issuer","iss","server","url"]);
+ return {algorithm,publicKey,kid,issuer};
+}
 function valueType(value){
  if(value===null)return "null";
  if(Array.isArray(value))return "array";
