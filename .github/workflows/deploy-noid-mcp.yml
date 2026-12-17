@@ -230,7 +230,7 @@ jobs:
                 console.log('GUARDED_PAIR_RETRY_ALREADY_CONSUMED_SAFE',JSON.stringify({state:state.state}));
               }
             }
-            console.log('PERSISTENT_IDENTITY_REQUIRES_MANUAL_REVIEW_SAFE',JSON.stringify({state:state.state,paired:false,verified:false,pairCodeConfigured:state.pairCodeConfigured}));
+
           }else if(state.pairCodeConfigured){
             const paired=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'pair'})});
             if(!paired.ok){
