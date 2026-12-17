@@ -239,7 +239,8 @@ export default {
  const inbox=env.INBOX.get(env.INBOX.idFromName("noid-inbox"));
  if(request.method==="GET"){
   const x=await identityStore(inbox,"get",{target:"adam"});
-  return Response.json({paired:!!x.key,verified:!!x.verified,state:x.state||"unpaired",pairCodeConfigured:!!env.CLANKER_ADAM_PAIR_CODE,hasSenderToken:!!x.sender_token},{headers:{"Cache-Control":"no-store"}});
+  const retry=await inbox.fetch("https://internal/identity/retry-status",{method:"POST",body:JSON.stringify({target:"adam"})}).then(r=>r.json());
+  return Response.json({paired:!!x.key,verified:!!x.verified,state:x.state||"unpaired",pairCodeConfigured:!!env.CLANKER_ADAM_PAIR_CODE,hasSenderToken:!!x.sender_token,pairRetryAttempted:!!retry.attempted},{headers:{"Cache-Control":"no-store"}});
  }
  if(request.method!=="POST")return new Response("Method not allowed",{status:405});
  let action;try{action=(await request.json()).action}catch{return Response.json({error:"Invalid request"},{status:400})}
@@ -462,6 +463,10 @@ export class Inbox {
   return json(candidates.length===1?{candidate:candidates[0]}:{ambiguous:candidates.length>1});
  }
  if(action==="get")return json(this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0]||{});
+ if(action==="retry-status"){
+  const row=this.sql.exec("SELECT attempted FROM pair_retry_attempts WHERE target=?",target).toArray()[0];
+  return json({attempted:!!row});
+ }
  if(action==="retry-claim"){
   const row=this.sql.exec("SELECT * FROM clanker_identities WHERE target=?",target).toArray()[0];
   if(!row||row.state!=="uncertain"||row.key||row.person_id||row.sender_token)return json({claimed:false});
