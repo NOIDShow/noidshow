@@ -11,7 +11,7 @@ import {extractReply,replyDigest,verifyReplySignature,replyNotificationDecision}
 import {browseCatalog,collectionInfo,catalogItem,paginateWords,collectionId} from "./catalog.js";
 import {identityStore,authenticatedArgs,redeemIdentity,verifyIdentity} from "./clanker-identity.js";
 import { connectClanker } from "./clanker-client.js";
-import { validateSendArguments, extractToolData, findString } from "./clanker-outbox.js";
+import { validateSendArguments, extractToolData, findString, extractSenderToken } from "./clanker-outbox.js";
 const feed="https://media.rss.com/noid/feed.xml";
 const site="https://noidshow.com/";
 const arr=x=>Array.isArray(x)?x:x?[x]:[];
@@ -122,8 +122,12 @@ async function pollReplyNotifications(env,inbox){
    const statusResult=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
    if(statusResult.isError)continue;
    const statusData=extractToolData(statusResult);
+   const statusSenderToken=extractSenderToken(statusResult);
+   if(statusSenderToken){await identityStore(inbox,"save",{target:item.target,sender_token:statusSenderToken});identity={...identity,sender_token:statusSenderToken};}
    let reply=extractReply(statusData),replyResult=reply?statusResult:null;
-   const repliesResult=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity));
+   const repliesResult=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true}));
+   const repliesSenderToken=extractSenderToken(repliesResult);
+   if(repliesSenderToken)await identityStore(inbox,"save",{target:item.target,sender_token:repliesSenderToken});
    if(!repliesResult.isError){
     const replyData=extractToolData(repliesResult);
     const fromReplies=extractReply(replyData);
@@ -323,7 +327,7 @@ export default {
  const data=extractToolData(toolResult),receipt=findString(data,["message_id","messageId","receipt_id","receipt"]);
  
  const remoteStatus=findString(data,["status"]);
- const senderToken=findString(data,["sender_token"]);
+ const senderToken=extractSenderToken(toolResult);
  if(senderToken)await identityStore(inbox,"save",{target:body.target,sender_token:senderToken});
  const state=receipt?"sent":"uncertain";
  await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:created.message.id,status:state,receipt_id:receipt,remote_status:remoteStatus,error:receipt?null:"Remote response did not include a receipt ID."})});
@@ -347,7 +351,7 @@ export default {
    if(!c.tools.some(t=>t.name==="status")||!c.tools.some(t=>t.name==="replies"))throw Error("Missing tools");
    const status=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
    if(status.isError)throw Error("Status failed");
-   const replies=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity));
+   const replies=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true}));
    if(replies.isError)throw Error("Replies failed");
    const startResult=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;
    const verificationInfo=startResult?extractToolData(startResult)?.verification:null;
@@ -380,7 +384,7 @@ export default {
    let data={};
    if(statusTool)data=extractToolData(await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity)));
    let reply=findString(data,["reply","answer","response"]);
-   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity)));reply=findString(r,["reply","answer","response"])}
+   if(!reply&&repliesTool){const r=extractToolData(await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true})));reply=findString(r,["reply","answer","response"])}
    const remoteStatus=findString(data,["status"]);
    await inbox.fetch("https://internal/outbox/update",{method:"POST",body:JSON.stringify({id:item.id,status:reply?"answered":remoteStatus||item.status,remote_status:remoteStatus,reply:reply||null,error:null})});
    checked.push({id:item.id,status:reply?"answered":remoteStatus||item.status,reply:reply||null});
