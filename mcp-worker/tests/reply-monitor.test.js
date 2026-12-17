@@ -52,3 +52,20 @@ test("shape diagnostics inspect JSON text fields without returning text",async()
  assert.deepEqual(shape.contentShapes[0].signatureFields,["algorithm","kid","payload","signature"]);
  assert.equal(JSON.stringify(shape).includes("private fixture"),false);
 });
+
+test("verifies Adam canonical Ed25519 response envelopes and binds the delivered reply",async()=>{
+ const pair=await crypto.subtle.generateKey({name:"Ed25519"},true,["sign","verify"]);
+ const server="https://askmyclanker.com/adam",signedBy="ed25519:test-key";
+ const envelope={spec:"askmyclanker/0.1",server,request_id:"fixture-request",issued_to:"fixture-client",issued_at:"2026-01-01T00:00:00Z",expires:"2026-01-01T00:05:00Z",licence:"fixture licence",results:{reply:"fixture reply"},hints:[],signed_by:signedBy};
+ const canonical=value=>value===null?"null":typeof value==="string"||typeof value==="boolean"?JSON.stringify(value):typeof value==="number"?JSON.stringify(value):Array.isArray(value)?"["+value.map(canonical).join(",")+"]":"{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k])).join(",")+"}";
+ const bytes=new TextEncoder().encode(canonical(envelope));
+ const rawSignature=new Uint8Array(await crypto.subtle.sign("Ed25519",pair.privateKey,bytes));
+ const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+ const rawKey=new Uint8Array(await crypto.subtle.exportKey("raw",pair.publicKey));
+ const response={content:[{type:"text",text:JSON.stringify({...envelope,signature:b64url(rawSignature)})}]};
+ const key={algorithm:"Ed25519",kid:signedBy,issuer:server,publicKey:b64url(rawKey)};
+ assert.equal(await verifyReplySignature(response,key,server,"fixture reply"),"valid");
+ assert.equal(await verifyReplySignature(response,key,server,"changed reply"),"invalid");
+ const tampered={content:[{type:"text",text:JSON.stringify({...envelope,results:{reply:"changed reply"},signature:b64url(rawSignature)})}]};
+ assert.equal(await verifyReplySignature(tampered,key,server,"changed reply"),"invalid");
+});
