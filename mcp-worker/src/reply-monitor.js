@@ -6,9 +6,49 @@ export function extractReply(value,depth=0){
  for(const item of Array.isArray(value)?value:Object.values(value)){const found=extractReply(item,depth+1);if(found)return found}
  return null;
 }
+function isSignatureEnvelope(value){
+ return !!value&&typeof value==="object"&&value.algorithm==="Ed25519"&&typeof value.payload==="string"&&typeof value.signature==="string"&&typeof value.kid==="string";
+}
+function findSignatureEnvelope(value,depth=0){
+ if(depth>6||value===null||typeof value!=="object")return null;
+ if(isSignatureEnvelope(value))return value;
+ for(const [key,item] of Object.entries(value)){
+  if(key==="text"||key==="content")continue;
+  const found=findSignatureEnvelope(item,depth+1);
+  if(found)return found;
+ }
+ return null;
+}
 export function extractSignature(result){
- const meta=result?._meta||result?.structuredContent?._meta||{};
- return meta["askmyclanker/signature"]||meta["noid/signature"]||meta["signature"]||null;
+ const roots=[result?._meta,result?.meta,result?.structuredContent?._meta,result?.structuredContent?.meta,result?.structuredContent];
+ for(const root of roots){
+  if(!root||typeof root!=="object")continue;
+  for(const key of ["askmyclanker/signature","noid/signature","signature"])if(isSignatureEnvelope(root[key]))return root[key];
+  const found=findSignatureEnvelope(root);if(found)return found;
+ }
+ return null;
+}
+function keyNames(value){
+ return value&&typeof value==="object"?Object.keys(value).filter(k=>k!=="text"&&k!=="content").slice(0,40):[];
+}
+export async function inspectReplySignature(result,verification,endpoint){
+ const proof=extractSignature(result);
+ const doc=proof?await keyDocument(verification,endpoint):null;
+ return {
+  proofPresent:!!proof,
+  proofFields:keyNames(proof),
+  resultFields:keyNames(result),
+  metaFields:keyNames(result?._meta||result?.meta),
+  structuredFields:keyNames(result?.structuredContent),
+  structuredMetaFields:keyNames(result?.structuredContent?._meta||result?.structuredContent?.meta),
+  verificationFields:keyNames(verification),
+  advertisedAlgorithm:typeof verification?.algorithm==="string"?verification.algorithm:null,
+  advertisedKeyPresent:!!(verification?.publicKey||verification?.public_key),
+  advertisedKeyUrlPresent:!!(verification?.key||verification?.key_url||verification?.public_key_url),
+  keyDocumentFound:!!doc,
+  keyDocumentFields:keyNames(doc),
+  keyDocumentAlgorithm:typeof doc?.algorithm==="string"?doc.algorithm:null
+ };
 }
 async function keyDocument(verification,endpoint){
  if(verification&&typeof verification==="object"&&verification.algorithm==="Ed25519"&&verification.publicKey&&verification.kid&&verification.issuer)return verification;
