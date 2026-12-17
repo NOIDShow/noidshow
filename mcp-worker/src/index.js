@@ -347,24 +347,29 @@ export default {
   let c;
   try{
    c=await connectClanker("adam");
-   const identity=await identityStore(inbox,"get",{target:"adam"});
+   let identity=await identityStore(inbox,"get",{target:"adam"});
    if(!c.tools.some(t=>t.name==="status")||!c.tools.some(t=>t.name==="replies"))throw Error("Missing tools");
    const status=await c.callTool("status",authenticatedArgs({message_id:item.receipt_id},identity));
    if(status.isError)throw Error("Status failed");
+   let senderTokenRecovered=false;
+   const statusSenderToken=extractSenderToken(status);
+   if(statusSenderToken){await identityStore(inbox,"save",{target:"adam",sender_token:statusSenderToken});identity={...identity,sender_token:statusSenderToken};senderTokenRecovered=true;}
    const replies=await c.callTool("replies",authenticatedArgs({message_ids:[item.receipt_id]},identity,{sender:true}));
    if(replies.isError)throw Error("Replies failed");
+   const repliesSenderToken=extractSenderToken(replies);
+   if(repliesSenderToken){await identityStore(inbox,"save",{target:"adam",sender_token:repliesSenderToken});identity={...identity,sender_token:repliesSenderToken};senderTokenRecovered=true;}
    const startResult=c.tools.some(t=>t.name==="start_here")?await c.callTool("start_here",{}):null;
    const verificationInfo=startResult?extractToolData(startResult)?.verification:null;
    const statusSignature=await verifyReplySignature(status,verificationInfo,c.endpoint);
    const repliesSignature=await verifyReplySignature(replies,verificationInfo,c.endpoint);
-   signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing"});
+   signatureChecks.push({status:statusSignature,replies:repliesSignature,stored:item.reply_verification||"missing",senderTokenPresent:!!identity.sender_token});
    const reply=extractReply(extractToolData(status))||extractReply(extractToolData(replies));
    replyPresent=replyPresent||!!reply;
    if(reply&&reply!==item.reply){changed=true;if(!/Clanker here - Adam.s agent|Clanker, Adam.s agent/i.test(reply))unclassified=true;}
    checked++;
   }catch{failed++}finally{c?.close()}
  }
- return Response.json({checked,failed,replyPresent,changed,unclassified,found:items.length>0,signatureChecks},{headers:{"Cache-Control":"no-store"}});
+ return Response.json({checked,failed,replyPresent,changed,unclassified,found:items.length>0,signatureChecks,senderTokenRecovered:signatureChecks.some(x=>x.senderTokenPresent)},{headers:{"Cache-Control":"no-store"}});
  }
  if(u.pathname==="/admin/outbox/recheck"){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405,headers:{Allow:"POST"}});
