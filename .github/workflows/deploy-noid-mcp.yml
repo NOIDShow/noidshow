@@ -202,7 +202,12 @@ jobs:
             console.log('PERSISTENT_IDENTITY_REUSE_PASS',JSON.stringify({paired:true,verified:true}));
           }else if(['pairing','uncertain'].includes(state.state)){
             if(state.state==='uncertain'){
-              const recovery=await fetch('https://mcp.noidshow.com/admin/identity',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-recovery'})});
+              const identityUrl='https://mcp.noidshow.com/admin/identity';
+              const whoami=await fetch(identityUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-whoami'})});
+              assert.equal(whoami.status,200,'Read-only remote whoami check unavailable');
+              const whoamiResult=await whoami.json();
+              console.log('REMOTE_WHOAMI_DIAGNOSTIC_SAFE',JSON.stringify(whoamiResult));
+              const recovery=await fetch(identityUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({action:'check-recovery'})});
               assert.equal(recovery.status,200,'Read-only pairing recovery check unavailable');
               const candidate=await recovery.json();
               console.log('PAIRING_RECOVERY_DIAGNOSTIC_SAFE',JSON.stringify({found:candidate.found===true,ambiguous:candidate.ambiguous===true,redemptionAttempted:false}));
