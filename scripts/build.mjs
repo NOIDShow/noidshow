@@ -121,7 +121,7 @@ function header(nav) {
       <a href="${p}#about">About</a>
       <a href="${p}#newsletter">Newsletter</a>
       <a href="${p}#contact">Contact</a>
-      <a href="/art/"${cur('art')}>Show Art</a>
+      <a href="/art/"${cur('art')}>Art Generator</a>
     </nav>
     <div class="header-cta">
       <a class="btn btn--red" href="${p}#support">${icon('heart')}<span>Donate</span></a>
