@@ -50,9 +50,15 @@
 .live-hosts strong { display:block; font-size:15px; }
 .live-hosts small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
 @media(max-width:720px) { .broadcast-info--portraits { grid-template-columns:minmax(0,1fr); } }
+.live-page .support.radio-guide { display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:clamp(18px,3vw,42px); align-items:start; }
+.live-page .radio-guide .support__methods { min-width:0; width:100%; max-width:none; }
+.live-page .radio-guide .btn { white-space:normal; text-align:center; max-width:100%; }
+.live-page .radio-guide .support__note { line-height:1.55; }
+@media(max-width:1050px) { .live-page .support.radio-guide { grid-template-columns:repeat(2,minmax(0,1fr)); } .radio-guide .support__copy { grid-column:1/-1; } }
+@media(max-width:680px) { .live-page .support.radio-guide { grid-template-columns:minmax(0,1fr); } }
 </style>
 
-<section class="support" aria-labelledby="squelch-title">
+<section class="support radio-guide" aria-labelledby="squelch-title">
   <div class="support__copy">
     <p class="support__eyebrow">Gitmo Nation</p>
     <h2 id="squelch-title">Tune around.</h2>
@@ -61,6 +67,10 @@
   <div class="support__methods">
     <a class="btn btn--red" href="https://squelch.guide/" target="_blank" rel="noopener noreferrer">Open the Squelch Guide</a>
     <p class="support__note"><a href="https://squelch.guide/show/no-id/" target="_blank" rel="noopener noreferrer">Find NO ID on Squelch</a></p>
+  </div>
+  <div class="support__methods">
+    <a class="btn btn--red" href="https://voidzero.stream/" target="_blank" rel="noopener noreferrer">Listen to VoidZero</a>
+    <p class="support__note">Tune in to VoidZero Community Radio for live shows, podcast replays, and music from around Gitmo Nation.</p>
   </div>
 </section>
 
