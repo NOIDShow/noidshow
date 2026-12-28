@@ -7,7 +7,7 @@ A fast static site for the NO ID podcast, built for **Cloudflare Pages** (free t
 - Plain HTML, CSS and JS. No framework and no npm dependencies, just Node 18+ to build.
 - Episodes come from the RSS.com feed (`https://media.rss.com/noid/feed.xml`):
   - **At build time** they're baked into the HTML, which keeps it fast and good for search engines.
-  - **Live**, a small function at `/api/episodes` re-reads the feed (cached for 10 minutes), so a new episode appears on the site within minutes without a redeploy.
+  - **Live**, a small function at `/api/episodes` re-reads the feed (cached for 10 minutes), and the browser checks that the permanent page is available before updating the list.
 - Persistent audio player with ±15/30s skip, speed control, resume position, lock-screen controls and clickable timestamps.
 - Donations (PayPal, Patreon, Venmo, Bitcoin), newsletter sign-up, socials and "listen on" links.
 
@@ -47,7 +47,7 @@ npm run dev                 # full Cloudflare emulation, including /api function
 | `functions/api/subscribers.js` | `GET /api/subscribers?token=…`: downloads the list as CSV (needs the `ADMIN_TOKEN` secret) |
 | `db/schema.sql` | D1 table definition |
 | `scripts/import-subscribers.mjs` | Turns an exported CSV into SQL for D1 |
-| `.github/workflows/weekly-rebuild.yml` | Optional Thursday rebuild via a Cloudflare deploy hook |
+| `.github/workflows/weekly-rebuild.yml` | Scheduled RSS and transcript sync with production verification |
 | `data/feed-cache.json` | Last good copy of the feed, used if RSS.com is down during a build |
 
 D1 **stores** the list but doesn't **send** email. The weekly newsletter goes out from whatever email tool you use; download the CSV and import it there.

@@ -144,7 +144,7 @@ This is where you're most likely to break email, so go slowly and check each rec
 
 | I want to… | Do this |
 |---|---|
-| Publish an episode | Just publish on RSS.com as usual. It appears on the site within about 10 minutes. |
+| Publish an episode | Publish on RSS.com. The next successful sync publishes the permanent page and updates the archive. |
 | Change a link, donation tier or founding donor | On GitHub, open `site.config.js` → ✏️ edit → **Commit changes**. The site redeploys in about a minute. |
 | Change homepage wording | Same, in `src/index.html` |
 | Download newsletter subscribers | Visit `https://noidshow.com/api/subscribers?token=YOUR_ADMIN_TOKEN` |
@@ -152,7 +152,11 @@ This is where you're most likely to break email, so go slowly and check each rec
 
 Episode timestamps and **Executive Producers** credits come from the RSS.com show notes. Keep writing them in the same format, such as `Executive Producers:` followed by names and `(12:30) Topic`, and the site picks them up.
 
-**Optional:** to make search engines see each new episode right away, follow the 2-minute setup at the top of `.github/workflows/weekly-rebuild.yml`. It rebuilds the site every Thursday.
+**Automatic publishing.** GitHub Actions → Sync NO ID episodes checks every six hours and at 09, 29 and 49 minutes past 07 and 08 UTC on Thursdays, covering both Pacific offsets. Scheduled runs can be delayed. Run the workflow manually for an immediate check. No Pages hook is needed.
+
+The job rejects incomplete or duplicate feeds and retains previously saved captions if a download fails. A new RSS.com WebVTT file replaces any local transcription for the same episode. For shows without captions, a reviewed WebVTT file can be added at `data/transcripts/NUMBER.vtt`. Include a separate `NOTE Local ASR` block for machine transcription. The site never invents speaker names.
+
+Run `OFFLINE=1 npm run build && node --test` to check the saved archive. The publishing test uses an isolated temporary site. The scheduled job records changed page hashes and modification dates, tests the build, and pushes only changes. It verifies the production marker, sitemap and latest page, with one retry. For a failed deployment check the Actions logs and Cloudflare Pages build logs. Revert the offending commit on main to roll back code without rolling back unrelated changes.
 
 ## Troubleshooting
 
