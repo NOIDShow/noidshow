@@ -1,3 +1,4 @@
+import { metadata } from './metadata.mjs';
 // Build: fetch the podcast feed, render the templates in /src into /dist.
 // Usage: node scripts/build.mjs        (no dependencies; Node 18+)
 import { readFile, writeFile, mkdir, cp, rm, readdir } from 'node:fs/promises';
@@ -58,6 +59,8 @@ ${path === "/acronyms/" ? `<meta property="og:image" content="${site.url}/assets
 <meta name="twitter:image" content="${esc(episodeImage || site.url + site.branding.logo)}">
 ${episodeImage ? '' : `<meta property="og:image:width" content="${site.branding.size}"><meta property="og:image:height" content="${site.branding.size}"><meta property="og:image:type" content="${site.branding.mimeType}">`}`}
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:site" content="@thenoidshow">
 <link rel="icon" href="${site.branding.favicon}" type="image/png">
 <link rel="apple-touch-icon" href="${site.branding.touchIcon}">
@@ -271,18 +274,11 @@ for (const ep of episodes) {
   const path = '/episodes/' + key + '/';
   if (episodePaths.has(path)) throw new Error('Duplicate episode URL: ' + path);
   episodePaths.add(path);
-  const title = 'NO ID Episode ' + (ep.number ?? '') + ' — ' + ep.name;
-  const summary = (ep.summary || site.description).replace(/\s+/g, ' ').trim();
-  const chars = Array.from(summary);
-  let description = summary;
-  if (chars.length > 160) {
-    const prefix = chars.slice(0, 159).join('');
-    const boundary = prefix.lastIndexOf(' ');
-    description = (boundary > 0 ? prefix.slice(0, boundary) : prefix).replace(/[,;:\s]+$/, '') + '…';
-  }
-  const schema = {'@context':'https://schema.org','@type':'PodcastEpisode',name:ep.name,description:ep.summary,url:site.url+path,datePublished:ep.date,episodeNumber:ep.number ?? undefined,image:ep.image,partOfSeries:{'@type':'PodcastSeries',name:site.name,url:site.url,webFeed:site.feed},associatedMedia:{'@type':'MediaObject',contentUrl:ep.audio}};
+  const heading = 'NO ID Episode ' + ep.number + ' — ' + ep.name;
+  const {title,description}=metadata(ep);
+  const schema = {'@context':'https://schema.org','@type':'PodcastEpisode',name:ep.name,description,url:site.url+path,datePublished:ep.date,episodeNumber:ep.number ?? undefined,image:ep.image,partOfSeries:{'@type':'PodcastSeries',name:site.name,url:site.url,webFeed:site.feed},timeRequired:'PT'+ep.duration+'S',associatedMedia:{'@type':'AudioObject',contentUrl:ep.audio,duration:'PT'+ep.duration+'S'}};
   const json = JSON.stringify(schema).replace(/</g, '\\u003c');
-  const html = head({title,description,path,episodeImage:ep.image}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(title) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
+  const html = head({title,description,path,episodeImage:ep.image}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(heading) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
   const dir = join(OUT,'episodes',key);
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),html);
