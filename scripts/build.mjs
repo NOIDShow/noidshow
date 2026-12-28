@@ -299,3 +299,10 @@ await writeFile(sitemapPath,sitemap.replace('</urlset>',entries.join('\n')+'\n</
 
 await writeFile(join(OUT, siteCssPath), siteCss);
 console.log(`✓ built ${OUT}`);
+
+// GitHub Actions verifies this marker after publishing an RSS snapshot.
+const releaseFile=join(root,'data/episode-release.json');
+if(existsSync(releaseFile)){
+  const {revision}=JSON.parse(await readFile(releaseFile,'utf8'));
+  await writeFile(join(OUT,'episode-release.txt'),revision+'\n');
+}
