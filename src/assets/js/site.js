@@ -107,10 +107,13 @@ function play(d, seekTo) {
 
 document.addEventListener('click', (e) => {
   const ch = e.target.closest('.chapter[data-seek], .cue[data-seek]');
+  if (ch?.matches('a') && (e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)) return;
   const b = ch ? ch.closest('[data-ep-scope]')?.querySelector('.btn-play[data-play]') : e.target.closest('[data-play]');
   if (!b) return;
   e.preventDefault();
-  const seekTo = ch ? +ch.dataset.seek : null;
+  if (ch?.matches('a')) history.replaceState(null, '', ch.hash);
+  const seekTo = ch ? +ch.dataset.seek : b.dataset.start ? Number(b.dataset.start) : null;
+  delete b.dataset.start;
   if (current && current.id === b.dataset.play && seekTo == null && !audio.paused) { audio.pause(); return; }
   play(b.dataset, seekTo);
 });
@@ -273,6 +276,8 @@ if (latestSlot || list) {
       const { episodes, count } = await res.json();
       if (!episodes?.length || episodes[0].id === shownId) return;
       const [latest] = episodes;
+      // Keep the complete static archive until the new permanent page is ready.
+      if (!Number.isSafeInteger(latest.number) || !(await fetch('/episodes/'+latest.number+'/',{method:'HEAD'})).ok) return;
       $$('[data-slot="count"]').forEach((el) => (el.textContent = count || episodes.length));
       if (latestSlot) {
         latestSlot.innerHTML = latestEpisode(latest);
@@ -316,3 +321,19 @@ if (transcriptBox) {
     $('.passages',transcriptBox).scrollTop = 0;
   });
 }
+
+// A shared chapter cues playback on the next user gesture, never on page load.
+function cueFromHash(){
+  const page=$('[data-episode-page]');
+  if(!page)return;
+  const playButton=$('.btn-play[data-play]',page);
+  const chapter=/^#t-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+  const target=chapter && $('.chapter[data-seek]',chapter);
+  if(!target){delete playButton.dataset.start;return;}
+  if(current?.id===playButton.dataset.play) audio.currentTime=+target.dataset.seek;
+  else playButton.dataset.start=target.dataset.seek;
+  chapter.closest('details').open=true;
+  chapter.scrollIntoView({block:'center'});
+}
+cueFromHash();
+addEventListener('hashchange',cueFromHash);

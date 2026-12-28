@@ -24,3 +24,19 @@ test('all RSS pages, titles, previews, sitemap and canonical identity',()=>{
   assert.equal(titles.size,episodes.length);
   assert.equal(descriptions.size,episodes.length);
 });
+test('chapter targets, dates, time ranges and internal links',()=>{
+  const {episodes}=JSON.parse(read('data/feed-cache.json'));
+  for(const e of episodes){
+    const html=read('dist/episodes/'+e.number+'/index.html');
+    const schema=JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1]);
+    assert.equal(schema.datePublished,e.date);
+    assert.equal(schema.associatedMedia.duration,'PT'+e.duration+'S');
+    assert.equal(schema.hasPart.length,e.timestamps.length);
+    for(const c of schema.hasPart){
+      assert.ok(c.startOffset>=0&&c.startOffset<c.endOffset&&c.endOffset<=e.duration);
+      assert.ok(html.includes('id="t-'+c.startOffset+'"'));
+      assert.ok(html.includes('href="'+new URL(c.url).pathname+'#t-'+c.startOffset+'"'));
+    }
+    for(const [,n] of html.matchAll(/href="\/episodes\/(\d+)\//g))assert.ok(episodes.some(x=>x.number===+n));
+  }
+});

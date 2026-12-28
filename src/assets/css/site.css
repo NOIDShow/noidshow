@@ -539,3 +539,14 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .passages p { margin-bottom:18px; }
 .cue { font:600 .92rem var(--mono); color:var(--gold); background:none; border:0; padding:6px 8px 6px 0; cursor:pointer; }
 .cue:hover { text-decoration:underline; }
+.chapter-index h2 { margin:12px 0; font-size:1.25rem; }
+.chapter-index li { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:8px; scroll-margin-top:130px; }
+.chapter-index li:target { background:var(--ink-3); outline:1px solid var(--gold); border-radius:6px; }
+.chapter-index h3 { font:inherit; margin:0; }
+.chapter-index button { padding:10px 4px; }
+[data-episode-page] h1 { overflow-wrap:anywhere; }
+@media(max-width:700px){
+  [data-episode-page] .ep-row { grid-template-columns:minmax(0,1fr); }
+  .chapter-index .chapter { grid-template-columns:1fr; gap:2px; }
+  [data-episode-page] h1 { font-size:clamp(26px,8vw,40px); }
+}
