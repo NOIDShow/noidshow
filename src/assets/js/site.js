@@ -106,7 +106,7 @@ function play(d, seekTo) {
 }
 
 document.addEventListener('click', (e) => {
-  const ch = e.target.closest('.chapter[data-seek]');
+  const ch = e.target.closest('.chapter[data-seek], .cue[data-seek]');
   const b = ch ? ch.closest('[data-ep-scope]')?.querySelector('.btn-play[data-play]') : e.target.closest('[data-play]');
   if (!b) return;
   e.preventDefault();
@@ -297,5 +297,22 @@ if (latestSlot || list) {
       }
       syncButtons();
     } catch {}
+  });
+}
+
+const transcriptBox = $('#transcript');
+if (transcriptBox) {
+  const passages = $$('.passages p', transcriptBox);
+  const search = $('input', transcriptBox);
+  const status = $('output', transcriptBox);
+  search.addEventListener('input', () => {
+    const term = search.value.trim().toLowerCase();
+    let hits = 0;
+    for (const p of passages) {
+      p.hidden = !p.textContent.toLowerCase().includes(term);
+      if (!p.hidden) hits++;
+    }
+    status.textContent = term ? hits + (hits === 1 ? ' matching passage' : ' matching passages') : '';
+    $('.passages',transcriptBox).scrollTop = 0;
   });
 }

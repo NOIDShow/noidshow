@@ -1,3 +1,4 @@
+import { transcript } from './transcripts.mjs';
 import { navigation } from './related.mjs';
 import { metadata } from './metadata.mjs';
 // Build: fetch the podcast feed, render the templates in /src into /dist.
@@ -277,10 +278,11 @@ for (const ep of episodes) {
   if (episodePaths.has(path)) throw new Error('Duplicate episode URL: ' + path);
   episodePaths.add(path);
   const heading = 'NO ID Episode ' + ep.number + ' — ' + ep.name;
-  const {title,description}=metadata(ep);
+  const words=await transcript(ep);
+  const {title,description}=metadata(ep,words.text);
   const schema = {'@context':'https://schema.org','@type':'PodcastEpisode',name:ep.name,description,url:site.url+path,datePublished:ep.date,episodeNumber:ep.number ?? undefined,image:ep.image,partOfSeries:{'@type':'PodcastSeries',name:site.name,url:site.url,webFeed:site.feed},timeRequired:'PT'+ep.duration+'S',associatedMedia:{'@type':'AudioObject',contentUrl:ep.audio,duration:'PT'+ep.duration+'S'}};
   const json = JSON.stringify(schema).replace(/</g, '\\u003c');
-  const html = head({title,description,path,episodeImage:ep.image}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(heading) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + more(ep) + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
+  const html = head({title,description,path,episodeImage:ep.image}) + '<body>' + header('episodes') + '<main id="main"><section class="section"><div class="wrap"><article data-ep-scope data-episode-page style="max-width:850px;margin-inline:auto"><p><a href="/episodes/">← All episodes</a></p><p class="eyebrow">NO ID · Media deconstruction podcast</p><h1 class="h-display h-section">' + esc(heading) + '</h1><p class="meta">' + esc(ep.date.slice(0,10)) + '</p>' + episodeRow(ep).replace('<details class="notes">','<details class="notes" open>') + words.html + more(ep) + '<p><a href="/#listen">Subscribe to NO ID</a> · <a href="/media-deconstruction/">What is media deconstruction?</a></p></article></div></section></main>' + footer('episodes') + player + '<script type="application/ld+json">' + json + '</script></body></html>';
   const dir = join(OUT,'episodes',key);
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),html);

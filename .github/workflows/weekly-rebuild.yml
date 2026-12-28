@@ -20,9 +20,10 @@ jobs:
       - name: Refresh RSS snapshot and test before publishing
         run: |
           node scripts/feed-sync.mjs
+          node scripts/transcripts.mjs
           OFFLINE=1 npm run build
           node --test
-          git add data/feed-cache.json
+          git add data/feed-cache.json data/transcripts
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

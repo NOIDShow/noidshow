@@ -531,3 +531,11 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .episode-links a:hover,.episode-links a:focus-visible { border-color:var(--gold); }
 .episode-links .meta { color:var(--gold); }
 .ep-row__body { min-width:0; overflow-wrap:anywhere; }
+.transcript { margin:24px 0; padding:clamp(14px,3vw,24px); border:1px solid var(--line); border-radius:12px; background:var(--ink-2); }
+.transcript summary { cursor:pointer; font-weight:800; font-size:1.25rem; }
+.transcript > p,.transcript output { color:var(--paper-2); font-size:.95rem; margin:12px 0; display:block; }
+.transcript input { width:100%; margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--ink); color:var(--paper); font-size:1rem; }
+.passages { max-height:60vh; overflow:auto; padding-right:10px; overflow-wrap:anywhere; }
+.passages p { margin-bottom:18px; }
+.cue { font:600 .92rem var(--mono); color:var(--gold); background:none; border:0; padding:6px 8px 6px 0; cursor:pointer; }
+.cue:hover { text-decoration:underline; }
