@@ -56,6 +56,21 @@
 .live-page .radio-guide .support__note { line-height:1.55; }
 @media(max-width:1050px) { .live-page .support.radio-guide { grid-template-columns:repeat(2,minmax(0,1fr)); } .radio-guide .support__copy { grid-column:1/-1; } }
 @media(max-width:680px) { .live-page .support.radio-guide { grid-template-columns:minmax(0,1fr); } }
+.live-page .radio-guide .voidzero {
+  width: 254px; min-height: 56px; padding: 8px 20px; gap: 4px; flex-direction: column;
+  border: 1px solid #b99e65; color: #f8eac4;
+  background:
+    radial-gradient(circle at 14% 36%, #fff9 0.7px, transparent 1px),
+    radial-gradient(circle at 83% 68%, #ffeebaab 0.8px, transparent 1px),
+    radial-gradient(circle at 90% 24%, #fff9 0.6px, transparent 1px),
+    repeating-radial-gradient(circle at 50% 158%, transparent 0 26px, #d5b46742 27px, transparent 28px),
+    repeating-conic-gradient(from 0deg at 50% 158%, #d5b46742 0deg, transparent 1deg 22.5deg),
+    radial-gradient(ellipse at bottom, #2c2642, #100e20);
+  box-shadow: 0 3px 16px #0004;
+}
+.live-page .radio-guide .voidzero svg { fill: none; stroke: currentColor; width: 154px; max-width: 100%; height: 20px; }
+.live-page .radio-guide .voidzero span { font:600 10px/1.2 var(--sans); letter-spacing:.28em; text-transform:uppercase; }
+.live-page .radio-guide .voidzero:is(:hover,:focus-visible) { border-color:#fff1c6; box-shadow:0 0 18px #dbc17a40; }
 </style>
 
 <section class="support radio-guide" aria-labelledby="squelch-title">
@@ -69,7 +84,13 @@
     <p class="support__note"><a href="https://squelch.guide/show/no-id/" target="_blank" rel="noopener noreferrer">Find NO ID on Squelch</a></p>
   </div>
   <div class="support__methods">
-    <a class="btn btn--red" href="https://voidzero.stream/" target="_blank" rel="noopener noreferrer">Listen to VoidZero</a>
+    <a class="btn voidzero" aria-label="Listen to VoidZero Community Radio" href="https://voidzero.stream/" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 160 20" fill="none" stroke="currentColor" stroke-width="1.15" aria-hidden="true">
+        <path d="M1 1l8 18 8-18 M51 1v18 M63 1h1a9 9 0 0 1 0 18h-1z M82 1h10l-10 18h10 M110 1h-8v18h8 M102 12h6 M120 19V1h1a5.5 5.5 0 0 1 0 11l9 7"/>
+        <circle cx="34" cy="10" r="9"/><circle cx="149" cy="10" r="9"/>
+      </svg>
+      <span>Community Radio</span>
+    </a>
     <p class="support__note">Tune in to VoidZero Community Radio for live shows, podcast replays, and music from around Gitmo Nation.</p>
   </div>
 </section>
