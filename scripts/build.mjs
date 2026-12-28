@@ -6,35 +6,14 @@ import { existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import site from '../site.config.js';
-import { parseFeed, FEED_URL } from '../lib/feed.js';
+import { sync } from './feed-sync.mjs';
 import { esc, artUrl, playAttrs, episodeCard, latestEpisode, episodeRow } from '../src/assets/js/render.js';
 import { icon } from './icons.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(root, 'src');
 const OUT = join(root, 'dist');
-const CACHE = join(root, 'data', 'feed-cache.json');
-
-// ---------- feed ----------
-async function loadFeed() {
-  try {
-    const res = await fetch(FEED_URL, { headers: { 'user-agent': 'noidshow.com site build' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = parseFeed(await res.text());
-    if (!data.episodes.length) throw new Error('feed had no episodes');
-    await writeFile(CACHE, JSON.stringify(data));
-    console.log(`✓ feed: ${data.episodes.length} episodes, latest "${data.episodes[0].title}"`);
-    return data;
-  } catch (err) {
-    if (existsSync(CACHE)) {
-      console.warn(`! feed fetch failed (${err.message}), using data/feed-cache.json`);
-      return JSON.parse(await readFile(CACHE, 'utf8'));
-    }
-    throw err;
-  }
-}
-
-const { episodes } = await loadFeed();
+const { episodes } = await sync();
 const latest = episodes[0];
 const siteCss = await readFile(join(SRC, 'assets/css/site.css'));
 const siteCssPath = `assets/css/site-${createHash('sha256').update(siteCss).digest('hex').slice(0, 12)}.css`;
@@ -307,7 +286,7 @@ for (const ep of episodes) {
   const dir = join(OUT,'episodes',key);
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),html);
-  entries.push('<url><loc>'+esc(site.url+path)+'</loc></url>');
+  entries.push('<url><loc>'+esc(site.url+path)+'</loc><lastmod>'+ep.modified+'</lastmod></url>');
 }
 const sitemapPath = join(OUT,'sitemap.xml');
 const sitemap = await readFile(sitemapPath,'utf8');

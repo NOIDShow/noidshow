@@ -1,29 +1,31 @@
-# Rebuilds the site every Thursday afternoon (after the new episode is out), so the
-# pre-rendered HTML that search engines see always lists the latest episode.
-# (Visitors already see new episodes within ~10 minutes via /api/episodes.)
-#
-# Setup (optional, about 2 minutes):
-#   1. Cloudflare → your Pages project → Settings → Builds → Deploy hooks → Add
-#      (name: weekly, branch: main) → copy the URL.
-#   2. GitHub → this repo → Settings → Secrets and variables → Actions → New repository secret
-#      Name: CF_DEPLOY_HOOK   Value: the URL you copied.
-name: Weekly rebuild
-
+name: Sync NO ID episodes
 on:
+  workflow_dispatch:
   schedule:
-    - cron: '0 18 * * 4'   # Thursdays 18:00 UTC (10–11am Pacific)
-  workflow_dispatch: {}      # also lets you click "Run workflow" by hand
-
+    - cron: '9,29,49 7,8 * * 4'
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: noid-feed
+  cancel-in-progress: false
 jobs:
-  rebuild:
+  publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - name: Trigger Cloudflare Pages build
-        env:
-          HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Refresh RSS snapshot and test before publishing
         run: |
-          if [ -z "$HOOK" ]; then
-            echo "CF_DEPLOY_HOOK secret not set, skipping. See the comments at the top of this file."
-            exit 0
+          node scripts/feed-sync.mjs
+          OFFLINE=1 npm run build
+          node --test
+          git add data/feed-cache.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Sync published NO ID episodes and corrections'
+            git push origin HEAD:main
           fi
-          curl -fsS -X POST "$HOOK" > /dev/null && echo "Rebuild triggered."
