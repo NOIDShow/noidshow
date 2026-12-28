@@ -189,9 +189,13 @@ document.addEventListener('click', async (e) => {
   }
   const s = e.target.closest('[data-share]');
   if (s) {
-    const url = `${location.origin}/episodes/${s.dataset.share}`;
-    if (navigator.share) { navigator.share({ title: s.dataset.shareTitle, url }).catch(() => {}); }
-    else if (await copyText(url)) toast('Episode link copied');
+    const url = new URL(s.dataset.share, location.origin).href;
+    if (navigator.share) {
+      try { await navigator.share({ title: s.dataset.shareTitle, url }); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    if (await copyText(url)) toast('Episode link copied');
+    else window.prompt('Copy episode link', url);
   }
 });
 
