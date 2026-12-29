@@ -71,6 +71,12 @@
 .live-page .radio-guide .voidzero svg { fill: none; stroke: currentColor; width: 154px; max-width: 100%; height: 20px; }
 .live-page .radio-guide .voidzero span { font:600 10px/1.2 var(--sans); letter-spacing:.28em; text-transform:uppercase; }
 .live-page .radio-guide .voidzero:is(:hover,:focus-visible) { border-color:#fff1c6; box-shadow:0 0 18px #dbc17a40; }
+.live-page .radio-guide .squelch {
+  width:254px; min-height:56px; background:#0a0a0a; color:#f5f3ec;
+  border:1px solid #dfef1780; box-shadow:0 3px 16px #0004;
+}
+.live-page .radio-guide .squelch svg { width:148px; max-width:100%; height:auto; stroke:none; }
+.live-page .radio-guide .squelch:is(:hover,:focus-visible) { border-color:#dfef17; box-shadow:0 0 18px #dfef172e; }
 </style>
 
 <section class="support radio-guide" aria-labelledby="squelch-title">
@@ -80,7 +86,17 @@
     <p>See what’s live, find your next show, or hear how different podcasts covered the same story.</p>
   </div>
   <div class="support__methods">
-    <a class="btn btn--red" href="https://squelch.guide/" target="_blank" rel="noopener noreferrer">Open the Squelch Guide</a>
+    <a class="btn squelch" aria-label="Open the Squelch Guide" href="https://squelch.guide/" target="_blank" rel="noopener noreferrer">
+      <!-- Squelch eye and Space Grotesk Bold wordmark -->
+      <svg aria-hidden="true" viewBox="0 0 4780 980">
+        <g transform="translate(0 70) scale(7.4)">
+          <circle cx="50" cy="50" r="50" fill="#dfef17"/>
+          <path d="M50 50 28 95A50 50 0 0 0 72 95Z" fill="#0a0a0a"/>
+          <circle cx="50" cy="50" r="14" fill="#0a0a0a"/>
+        </g>
+        <path transform="translate(1050 20)" fill="currentColor" d="M276 724Q179 724 117.0 682.0Q55 640 42 562L158 532Q165 567 181.5 587.0Q198 607 222.5 615.5Q247 624 276 624Q320 624 341.0 608.5Q362 593 362 570Q362 547 342.0 534.5Q322 522 278 514L250 509Q198 499 155.0 481.5Q112 464 86.0 433.0Q60 402 60 353Q60 279 114.0 239.5Q168 200 256 200Q339 200 394.0 237.0Q449 274 466 334L349 370Q341 332 316.5 316.0Q292 300 256 300Q220 300 201.0 312.5Q182 325 182 347Q182 371 202.0 382.5Q222 394 256 400L284 405Q340 415 385.5 431.5Q431 448 457.5 478.5Q484 509 484 561Q484 639 427.5 681.5Q371 724 276 724ZM948 910V653H930Q920 670 901.0 686.5Q882 703 851.5 713.5Q821 724 776 724Q716 724 665.0 694.5Q614 665 583.0 608.0Q552 551 552 470V454Q552 373 583.0 316.0Q614 259 665.5 229.5Q717 200 776 200Q844 200 879.5 222.5Q915 245 932 274H950V214H1074V910ZM814 614Q873 614 911.5 576.5Q950 539 950 467V457Q950 385 911.0 347.5Q872 310 814 310Q756 310 717.0 347.5Q678 385 678 457V467Q678 539 717.0 576.5Q756 614 814 614ZM1385 718Q1327 718 1283.5 691.5Q1240 665 1216.0 618.0Q1192 571 1192 510V214H1318V500Q1318 556 1345.5 584.0Q1373 612 1424 612Q1482 612 1514.0 573.5Q1546 535 1546 466V214H1672V710H1548V645H1530Q1518 670 1485.0 694.0Q1452 718 1385 718ZM2020 724Q1946 724 1889.5 692.5Q1833 661 1801.5 603.5Q1770 546 1770 468V456Q1770 378 1801.0 320.5Q1832 263 1888.0 231.5Q1944 200 2018 200Q2091 200 2145.0 232.5Q2199 265 2229.0 322.5Q2259 380 2259 456V499H1898Q1900 550 1936.0 582.0Q1972 614 2024 614Q2077 614 2102.0 591.0Q2127 568 2140 540L2243 594Q2229 620 2202.5 650.5Q2176 681 2132.0 702.5Q2088 724 2020 724ZM1899 405H2131Q2127 362 2096.5 336.0Q2066 310 2017 310Q1966 310 1936.0 336.0Q1906 362 1899 405ZM2353 710V10H2479V710ZM2834 724Q2762 724 2703.5 694.0Q2645 664 2611.0 607.0Q2577 550 2577 469V455Q2577 374 2611.0 317.0Q2645 260 2703.5 230.0Q2762 200 2834 200Q2905 200 2956.0 225.0Q3007 250 3038.5 293.5Q3070 337 3080 392L2958 418Q2954 388 2940.0 364.0Q2926 340 2900.5 326.0Q2875 312 2837 312Q2799 312 2768.5 328.5Q2738 345 2720.5 377.5Q2703 410 2703 457V467Q2703 514 2720.5 546.5Q2738 579 2768.5 595.5Q2799 612 2837 612Q2894 612 2923.5 582.5Q2953 553 2961 505L3083 534Q3070 587 3038.5 630.5Q3007 674 2956.0 699.0Q2905 724 2834 724ZM3169 710V10H3295V275H3313Q3321 259 3338.0 243.0Q3355 227 3383.5 216.5Q3412 206 3456 206Q3514 206 3557.5 232.5Q3601 259 3625.0 305.5Q3649 352 3649 414V710H3523V424Q3523 368 3495.5 340.0Q3468 312 3417 312Q3359 312 3327.0 350.5Q3295 389 3295 458V710Z"/>
+      </svg>
+    </a>
     <p class="support__note"><a href="https://squelch.guide/show/no-id/" target="_blank" rel="noopener noreferrer">Find NO ID on Squelch</a></p>
   </div>
   <div class="support__methods">
